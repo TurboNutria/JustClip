@@ -83,6 +83,64 @@ struct EditorViewModelTests {
         #expect(try repository.drawing(id: missing)?.strokeData == Data([1, 2]))
     }
 
+    @Test("Pasting a drawing line a second time gives the paste its own copy")
+    func pasteDuplicateInSamePage() throws {
+        let repository = InMemoryPageRepository()
+        let viewModel = EditorViewModel(page: Page(body: "Sketch"), repository: repository)
+        viewModel.selection = NSRange(location: 6, length: 0)
+        var original = try #require(viewModel.insertDrawing())
+        original.strokeData = Data([4, 2])
+        original.height = 320
+        viewModel.save(original)
+        let line = DrawingReference.markdown(for: original.id)
+
+        // The user pastes the same line again at the end.
+        viewModel.text += line + "\n"
+
+        let ids = DrawingReference.drawingIDs(in: viewModel.text)
+        #expect(ids.count == 2)
+        #expect(ids.first == original.id)
+        let copyID = try #require(ids.last)
+        #expect(copyID != original.id)
+        let copy = try #require(try repository.drawing(id: copyID))
+        #expect(copy.strokeData == Data([4, 2]))
+        #expect(copy.height == 320)
+        #expect(copy.pageID == viewModel.page.id)
+    }
+
+    @Test("Pasting a drawing from another page copies it into this page")
+    func pasteFromAnotherPage() throws {
+        let repository = InMemoryPageRepository()
+        let other = Page(body: "Other")
+        try repository.save(other)
+        let borrowed = Drawing(pageID: other.id, strokeData: Data([1]))
+        try repository.save(borrowed)
+
+        let viewModel = EditorViewModel(page: Page(body: "Mine"), repository: repository)
+        viewModel.text = "Mine\n" + DrawingReference.markdown(for: borrowed.id) + "\n"
+
+        let id = try #require(DrawingReference.drawingIDs(in: viewModel.text).first)
+        #expect(id != borrowed.id)
+        #expect(try repository.drawing(id: id)?.pageID == viewModel.page.id)
+        #expect(try repository.page(id: viewModel.page.id) != nil)
+        // The original stays with its page.
+        #expect(try repository.drawing(id: borrowed.id)?.pageID == other.id)
+    }
+
+    @Test("Moving a drawing line within its own page keeps the same drawing")
+    func moveWithinPage() throws {
+        let repository = InMemoryPageRepository()
+        let viewModel = EditorViewModel(page: Page(body: "Top"), repository: repository)
+        viewModel.selection = NSRange(location: 3, length: 0)
+        let drawing = try #require(viewModel.insertDrawing())
+        let line = DrawingReference.markdown(for: drawing.id)
+
+        viewModel.text = "Top\n"                     // cut
+        viewModel.text = line + "\nTop\n"            // paste above
+
+        #expect(DrawingReference.drawingIDs(in: viewModel.text) == [drawing.id])
+    }
+
     @Test("Drawing edits, local or synced, bump the drawing revision")
     func drawingRevision() throws {
         let repository = InMemoryPageRepository()

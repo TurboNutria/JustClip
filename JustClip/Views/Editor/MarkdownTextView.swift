@@ -145,6 +145,10 @@ struct MarkdownTextView: UIViewRepresentable {
             }
             previousSelection = snapped
             viewModel.selection = snapped
+            // Styling comes from the markdown, not from the character before the cursor.
+            // Without this, the empty line after a drawing gets the drawing's line height
+            // (a cursor hundreds of points tall).
+            textView.typingAttributes = MarkdownStyler.baseAttributes
         }
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
@@ -358,6 +362,8 @@ struct MarkdownTextView: NSViewRepresentable {
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             viewModel.selection = textView.selectedRange()
+            // See the iOS coordinator: keep drawing line heights off the empty last line.
+            if !textView.hasMarkedText() { textView.typingAttributes = MarkdownStyler.baseAttributes }
         }
 
         func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?) -> Bool {

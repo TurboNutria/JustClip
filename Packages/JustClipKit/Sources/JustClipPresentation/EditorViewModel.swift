@@ -20,6 +20,9 @@ public final class EditorViewModel {
     private let saveDelay: Duration
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
     @ObservationIgnored private var drawingStamps: [UUID: Date] = [:]
+    /// Drawing lines seen at the last local edit. Starts empty, so the first edit also
+    /// fixes pages that already share a drawing between two lines.
+    @ObservationIgnored private var lastDrawingReferences: [UUID] = []
 
     public init(page: Page, repository: any PageRepository, saveDelay: Duration = .milliseconds(400)) {
         self.page = page
@@ -34,8 +37,46 @@ public final class EditorViewModel {
             guard newValue != page.body else { return }
             page.body = newValue
             page.modifiedAt = .now
+            copyBorrowedDrawings()
             scheduleSave()
         }
+    }
+
+    /// Gives pasted drawing lines their own drawing (see `DrawingCopies`).
+    ///
+    /// Only local edits get here; text that arrives from another device goes through
+    /// `refreshFromStore`, so two devices never both copy the same drawing.
+    private func copyBorrowedDrawings() {
+        let references = DrawingReference.drawingIDs(in: page.body)
+        guard references != lastDrawingReferences else { return }
+        defer { lastDrawingReferences = DrawingReference.drawingIDs(in: page.body) }
+
+        let needing = DrawingCopies.needingCopy(in: page.body, pageID: page.id) { id in
+            (try? repository.drawing(id: id))?.pageID
+        }
+        guard !needing.isEmpty else { return }
+
+        // A copy belongs to this page, so the page has to be stored first.
+        if (try? repository.page(id: page.id)) == nil {
+            perform { try repository.save(page) }
+        }
+
+        var body = page.body
+        for occurrence in needing {
+            guard let source = try? repository.drawing(id: occurrence.id) else { continue }
+            let copy = Drawing(pageID: page.id, strokeData: source.strokeData, height: source.height)
+            do {
+                try repository.save(copy)
+            } catch {
+                errorMessage = error.localizedDescription
+                continue
+            }
+            drawingStamps[copy.id] = copy.modifiedAt
+            body = DrawingCopies.replacing(occurrence, with: copy.id, in: body)
+        }
+        // Same length as before, so `selection` is still right.
+        page.body = body
+        drawingRevision += 1
     }
 
     public var title: String { page.title }
