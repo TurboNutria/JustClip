@@ -1,0 +1,44 @@
+import Foundation
+import SwiftData
+
+// CloudKit-backed SwiftData rules these models follow:
+//  - every attribute has a default (or is optional),
+//  - no `@Attribute(.unique)`,
+//  - relationships are optional.
+
+@Model
+final class PageRecord {
+    var id: UUID = UUID()
+    var body: String = ""
+    var sortKey: Double = 0
+    var createdAt: Date = Date.now
+    var modifiedAt: Date = Date.now
+
+    @Relationship(deleteRule: .cascade, inverse: \DrawingRecord.page)
+    var drawings: [DrawingRecord]? = []
+
+    init(id: UUID, body: String, sortKey: Double, createdAt: Date, modifiedAt: Date) {
+        self.id = id
+        self.body = body
+        self.sortKey = sortKey
+        self.createdAt = createdAt
+        self.modifiedAt = modifiedAt
+    }
+}
+
+@Model
+final class DrawingRecord {
+    var id: UUID = UUID()
+    /// PKDrawing data. Stored outside the row and synced as a CloudKit asset.
+    @Attribute(.externalStorage) var strokeData: Data = Data()
+    var height: Double = 240
+    var modifiedAt: Date = Date.now
+    var page: PageRecord?
+
+    init(id: UUID, strokeData: Data, height: Double, modifiedAt: Date) {
+        self.id = id
+        self.strokeData = strokeData
+        self.height = height
+        self.modifiedAt = modifiedAt
+    }
+}
