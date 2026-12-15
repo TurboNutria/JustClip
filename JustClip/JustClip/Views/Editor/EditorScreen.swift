@@ -1,0 +1,80 @@
+import JustClipDomain
+import JustClipPresentation
+import SwiftUI
+
+struct EditorScreen: View {
+    @State private var viewModel: EditorViewModel
+    @State private var editingDrawing: Drawing?
+    private let repository: any PageRepository
+    private let autoFocus: Bool
+
+    @Environment(\.scenePhase) private var scenePhase
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    init(page: Page, repository: any PageRepository, autoFocus: Bool) {
+        _viewModel = State(initialValue: EditorViewModel(page: page, repository: repository))
+        self.repository = repository
+        self.autoFocus = autoFocus
+    }
+
+    var body: some View {
+        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus)
+            .ignoresSafeArea(.container, edges: .bottom)
+            .navigationTitle(viewModel.page.isBlank ? "" : viewModel.title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar { toolbar }
+            .onDisappear { viewModel.flush() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { viewModel.flush() }
+            }
+            .task {
+                // Edits from other devices arrive through iCloud.
+                for await _ in repository.changes() {
+                    viewModel.refreshFromStore()
+                }
+            }
+            #if os(iOS)
+            .sheet(item: $editingDrawing) { drawing in
+                DrawingSheet(drawing: drawing) { viewModel.save($0) }
+            }
+            #endif
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            formatButtons
+            ShareLink(item: viewModel.text) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+        }
+        #if os(iOS)
+        if horizontalSizeClass == .compact {
+            // iPhone: formatting bar above the keyboard.
+            ToolbarItemGroup(placement: .keyboard) {
+                formatButtons
+                Spacer()
+            }
+        }
+        #endif
+    }
+
+    @ViewBuilder
+    private var formatButtons: some View {
+        Button("Heading", systemImage: "number") { viewModel.apply(.heading) }
+        Button("Bold", systemImage: "bold") { viewModel.apply(.bold) }
+            .keyboardShortcut("b")
+        Button("Italic", systemImage: "italic") { viewModel.apply(.italic) }
+            .keyboardShortcut("i")
+        Button("Checklist", systemImage: "checklist") { viewModel.apply(.checkbox) }
+        #if os(iOS)
+        Button("Drawing", systemImage: "pencil.tip.crop.circle.badge.plus") {
+            editingDrawing = viewModel.insertDrawing()
+        }
+        #endif
+    }
+}
