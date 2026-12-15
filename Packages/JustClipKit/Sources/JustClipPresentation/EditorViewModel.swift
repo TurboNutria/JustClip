@@ -73,32 +73,26 @@ public final class EditorViewModel {
         guard references != lastDrawingReferences else { return }
         defer { lastDrawingReferences = DrawingReference.drawingIDs(in: page.body) }
 
-        let needing = DrawingCopies.needingCopy(in: page.body, pageID: page.id) { id in
+        let pageID = page.id
+        let needsCopies = !DrawingCopies.needingCopy(in: page.body, pageID: pageID) { id in
             (try? repository.drawing(id: id))?.pageID
-        }
-        guard !needing.isEmpty else { return }
+        }.isEmpty
+        guard needsCopies else { return }
 
         // A copy belongs to this page, so the page has to be stored first.
-        if (try? repository.page(id: page.id)) == nil {
+        if (try? repository.page(id: pageID)) == nil {
             perform { try repository.save(page) }
         }
 
-        var body = page.body
-        for occurrence in needing {
-            guard let source = try? repository.drawing(id: occurrence.id) else { continue }
-            let copy = Drawing(pageID: page.id, strokeData: source.strokeData, height: source.height)
-            do {
-                try repository.save(copy)
-            } catch {
-                errorMessage = error.localizedDescription
-                continue
-            }
-            drawingStamps[copy.id] = copy.modifiedAt
-            body = DrawingCopies.replacing(occurrence, with: copy.id, in: body)
+        do {
+            let adoption = try DrawingCopies.copyBorrowedDrawings(in: page.body, pageID: pageID, repository: repository)
+            for copy in adoption.copies { drawingStamps[copy.id] = copy.modifiedAt }
+            // Same length as before, so `selection` is still right.
+            page.body = adoption.body
+            drawingRevision += 1
+        } catch {
+            errorMessage = error.localizedDescription
         }
-        // Same length as before, so `selection` is still right.
-        page.body = body
-        drawingRevision += 1
     }
 
     /// The editor reports its own edits (typing, paste, undo) here.

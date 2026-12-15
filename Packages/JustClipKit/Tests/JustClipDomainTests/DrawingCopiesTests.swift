@@ -49,3 +49,35 @@ struct DrawingCopiesTests {
         #expect(updated.utf16.count == body.utf16.count)
     }
 }
+
+@MainActor
+@Suite("DrawingCopies: copying")
+struct DrawingCopiesAdoptionTests {
+    @Test("Borrowed drawings are copied into the page and the body points at the copies")
+    func copiesBorrowed() throws {
+        let owner = Page(body: "Owner")
+        let target = Page(body: "Target")
+        let repository = InMemoryPageRepository(pages: [owner, target])
+        let original = Drawing(pageID: owner.id, strokeData: Data([3]), height: 300)
+        try repository.save(original)
+
+        let body = "Target\n" + DrawingReference.markdown(for: original.id)
+        let adoption = try DrawingCopies.copyBorrowedDrawings(in: body, pageID: target.id, repository: repository)
+
+        let copy = try #require(adoption.copies.first)
+        #expect(adoption.body == "Target\n" + DrawingReference.markdown(for: copy.id))
+        #expect(try repository.drawing(id: copy.id)?.pageID == target.id)
+        #expect(try repository.drawing(id: copy.id)?.strokeData == Data([3]))
+        #expect(try repository.drawing(id: copy.id)?.height == 300)
+        #expect(try repository.drawing(id: original.id)?.pageID == owner.id)
+    }
+
+    @Test("Nothing to copy leaves the body unchanged")
+    func nothingToCopy() throws {
+        let page = Page(body: "Plain")
+        let repository = InMemoryPageRepository(pages: [page])
+        let adoption = try DrawingCopies.copyBorrowedDrawings(in: "Plain", pageID: page.id, repository: repository)
+        #expect(adoption.body == "Plain")
+        #expect(adoption.copies.isEmpty)
+    }
+}

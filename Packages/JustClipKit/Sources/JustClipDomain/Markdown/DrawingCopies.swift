@@ -55,3 +55,38 @@ public enum DrawingCopies {
         return ns.replacingCharacters(in: occurrence.range, with: DrawingReference.markdown(for: newID))
     }
 }
+
+extension DrawingCopies {
+    /// What ``copyBorrowedDrawings(in:pageID:repository:)`` did.
+    public struct Adoption: Sendable {
+        /// The body, with borrowed drawing lines pointing at their new copies.
+        public let body: String
+        /// The copies that were saved, in order.
+        public let copies: [Drawing]
+    }
+
+    /// Gives every borrowed drawing line in `body` its own copy, owned by `pageID`.
+    ///
+    /// Shared by the editor and Mac quick add, so both follow the same rule.
+    /// The page must already be saved: a drawing has to belong to a stored page.
+    @MainActor
+    public static func copyBorrowedDrawings(
+        in body: String,
+        pageID: UUID,
+        repository: any PageRepository
+    ) throws -> Adoption {
+        let needing = needingCopy(in: body, pageID: pageID) { id in
+            (try? repository.drawing(id: id))?.pageID
+        }
+        var body = body
+        var copies: [Drawing] = []
+        for occurrence in needing {
+            guard let source = try repository.drawing(id: occurrence.id) else { continue }
+            let copy = Drawing(pageID: pageID, strokeData: source.strokeData, height: source.height)
+            try repository.save(copy)
+            copies.append(copy)
+            body = replacing(occurrence, with: copy.id, in: body)
+        }
+        return Adoption(body: body, copies: copies)
+    }
+}

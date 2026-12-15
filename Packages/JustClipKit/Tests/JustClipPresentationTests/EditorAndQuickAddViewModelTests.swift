@@ -225,6 +225,44 @@ struct QuickAddViewModelTests {
         #expect(viewModel.targetPageID == pages.last?.id)
     }
 
+    @Test("A drawing line pasted into quick add gets its own copy in the target page")
+    func clipWithDrawingFromAnotherPage() throws {
+        let source = Page(body: "Sketches", sortKey: 1)
+        let target = Page(body: "Inbox", sortKey: 2)
+        let repository = InMemoryPageRepository(pages: [source, target])
+        let drawing = Drawing(pageID: source.id, strokeData: Data([5]))
+        try repository.save(drawing)
+
+        let viewModel = QuickAddViewModel(repository: repository, lastTargetPageID: target.id)
+        viewModel.reload()
+        viewModel.text = DrawingReference.markdown(for: drawing.id)
+        #expect(viewModel.add())
+
+        let body = try #require(try repository.page(id: target.id)?.body)
+        let id = try #require(DrawingReference.drawingIDs(in: body).first)
+        #expect(id != drawing.id)
+        #expect(try repository.drawing(id: id)?.pageID == target.id)
+        #expect(try repository.drawing(id: id)?.strokeData == Data([5]))
+    }
+
+    @Test("A new page made from a clip with a drawing owns its copy")
+    func newPageFromClipWithDrawing() throws {
+        let source = Page(body: "Sketches", sortKey: 1)
+        let repository = InMemoryPageRepository(pages: [source])
+        let drawing = Drawing(pageID: source.id)
+        try repository.save(drawing)
+
+        let viewModel = QuickAddViewModel(repository: repository)
+        viewModel.reload()
+        viewModel.text = "Idea\n" + DrawingReference.markdown(for: drawing.id)
+        #expect(viewModel.addToNewPage())
+
+        let newPage = try #require(try repository.pages().last)
+        let id = try #require(DrawingReference.drawingIDs(in: newPage.body).first)
+        #expect(id != drawing.id)
+        #expect(try repository.drawing(id: id)?.pageID == newPage.id)
+    }
+
     @Test("Whitespace-only clips are ignored")
     func blank() throws {
         let repository = InMemoryPageRepository()
