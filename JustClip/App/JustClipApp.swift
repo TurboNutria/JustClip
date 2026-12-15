@@ -5,6 +5,7 @@ import SwiftUI
 @main
 struct JustClipApp: App {
     @State private var dependencies = AppDependencies()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup(id: SceneID.main) {
@@ -12,6 +13,10 @@ struct JustClipApp: App {
                 #if os(macOS)
                 .background(OpenWindowCapture { dependencies.openMainWindow = $0 })
                 #endif
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Clips shared from other apps wait in the App Group until the app is in front.
+            if phase == .active { dependencies.importSharedClips() }
         }
         .commands {
             CommandGroup(replacing: .newItem) {

@@ -13,6 +13,8 @@ final class AppDependencies {
     let repository: any PageRepository
     let pageList: PageListViewModel
     private let container: ModelContainer
+    /// Clips from the share extension (iOS). Nil when the App Group isn't available.
+    private let shareInbox: (any ShareInbox)?
 
     #if os(macOS)
     /// Set once the main window appears (see `JustClipApp`).
@@ -24,7 +26,13 @@ final class AppDependencies {
         container = Self.makeContainer()
         repository = SwiftDataPageRepository(container: container)
         pageList = PageListViewModel(repository: repository)
+        #if os(iOS)
+        shareInbox = FileShareInbox.appGroup()
+        #else
+        shareInbox = nil
+        #endif
         cleanUpDrawings()
+        keepShareDirectoryCurrent()
         #if os(macOS)
         startMenuBarWhenLaunched()
         #endif
@@ -55,6 +63,36 @@ final class AppDependencies {
         }
     }
     #endif
+
+    /// Adds clips shared from other apps to their pages. Runs at launch and whenever the
+    /// app comes to the front (see `JustClipApp`).
+    func importSharedClips() {
+        guard let shareInbox else { return }
+        let log = Logger(subsystem: "dev.aurasilos.JustClip", category: "Share")
+        do {
+            let imported = try SharedClipImport.run(inbox: shareInbox, repository: repository)
+            if imported > 0 { log.info("Imported \(imported) shared clip(s)") }
+        } catch {
+            log.error("Importing shared clips failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Writes the page list the share extension shows, now and after every change.
+    private func keepShareDirectoryCurrent() {
+        guard let shareInbox else { return }
+        let repository = repository
+        Task { @MainActor in
+            Self.saveDirectory(of: repository, to: shareInbox)
+            for await _ in repository.changes() {
+                Self.saveDirectory(of: repository, to: shareInbox)
+            }
+        }
+    }
+
+    private static func saveDirectory(of repository: any PageRepository, to inbox: any ShareInbox) {
+        guard let pages = try? repository.pages() else { return }
+        try? inbox.savePageDirectory(SharedClipImport.directory(of: pages))
+    }
 
     /// Removes drawings no page refers to any more (see `DrawingCleanup` for the rules).
     /// Runs once per launch, after the first frame.
