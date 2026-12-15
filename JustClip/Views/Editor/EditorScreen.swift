@@ -1,6 +1,7 @@
 import JustClipDomain
 import JustClipPresentation
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct EditorScreen: View {
     @Environment(\.notebook) private var notebook
@@ -67,7 +68,11 @@ struct EditorScreen: View {
             #endif
         }
         ToolbarItem(placement: .primaryAction) {
-            ShareLink(item: viewModel.text) {
+            Menu {
+                share(.plain, label: "Plain Text (.txt)")
+                share(.markdown, label: "Markdown (.md)")
+                share(.html, label: "HTML (.html)")
+            } label: {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
         }
@@ -80,6 +85,16 @@ struct EditorScreen: View {
             }
         }
         #endif
+    }
+
+    private func share(_ format: PageExport, label: LocalizedStringKey) -> some View {
+        let file = SharedPage(format: format, title: viewModel.title, text: viewModel.text) { [repository, pageID = viewModel.page.id] id in
+            guard let drawing = try? repository.drawing(id: id), drawing.pageID == pageID else { return nil }
+            return DrawingImageProvider.exportPNG(drawing)
+        }
+        return ShareLink(item: file, preview: SharePreview(Text(verbatim: file.filename))) {
+            Text(label)
+        }
     }
 
     /// iPad edits drawings in place; iPhone (no Pencil, small screen) uses a full-screen sheet.
@@ -109,5 +124,40 @@ struct EditorScreen: View {
             }
         }
         #endif
+    }
+}
+
+private nonisolated struct SharedPage: Transferable {
+    let format: PageExport
+    let title: String
+    let text: String
+    let drawingPNG: @MainActor @Sendable (UUID) -> Data?
+
+    var filename: String { format.filename(title: title) }
+
+    static var transferRepresentation: some TransferRepresentation {
+        representation(.plain, type: .plainText)
+        representation(.markdown, type: UTType(filenameExtension: "md") ?? .plainText)
+        representation(.html, type: .html)
+    }
+
+    private static func representation(_ format: PageExport, type: UTType) -> some TransferRepresentation<SharedPage> {
+        FileRepresentation(exportedContentType: type) { (page: SharedPage) in
+            // Defer drawing lookups and rasterization until the share destination requests HTML.
+            var images: [UUID: Data] = [:]
+            if format == .html {
+                for id in Set(DrawingReference.drawingIDs(in: page.text)) {
+                    try Task.checkCancellation()
+                    images[id] = await page.drawingPNG(id)
+                }
+            }
+            let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let url = directory.appending(path: page.filename)
+            try page.format.contents(text: page.text, title: page.title, drawingPNGs: images)
+                .write(to: url, atomically: true, encoding: .utf8)
+            return SentTransferredFile(url)
+        }
+        .exportingCondition { $0.format == format }
     }
 }

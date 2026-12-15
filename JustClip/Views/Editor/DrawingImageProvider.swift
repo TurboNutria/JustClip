@@ -34,6 +34,17 @@ final class DrawingImageProvider {
         cache.removeAll()
     }
 
+    static func exportPNG(_ drawing: Drawing) -> Data? {
+        let provider = DrawingImageProvider(rendersImages: true) { _ in drawing }
+        guard let image = provider.rendered(for: drawing.id).image else { return nil }
+        #if os(iOS)
+        return image.pngData()
+        #else
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:])
+        #endif
+    }
+
     private func render(_ drawing: Drawing?) -> Rendered {
         let height = CGFloat(drawing?.height ?? Drawing.defaultHeight)
         guard let drawing,
