@@ -117,7 +117,7 @@ struct QuickAddViewModelTests {
         let viewModel = QuickAddViewModel(repository: repository)
         viewModel.reload()
         viewModel.text = "eggs"
-        viewModel.add()
+        #expect(viewModel.add())
 
         #expect(try repository.page(id: page.id)?.body == "Groceries\nmilk\neggs")
         #expect(viewModel.confirmation == "Added to Groceries")
@@ -142,7 +142,7 @@ struct QuickAddViewModelTests {
         let repository = InMemoryPageRepository()
         let viewModel = QuickAddViewModel(repository: repository)
         viewModel.text = "   "
-        viewModel.add()
+        #expect(!viewModel.add())
         #expect(try repository.pages().isEmpty)
     }
 }
