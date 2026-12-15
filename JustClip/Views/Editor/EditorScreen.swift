@@ -20,7 +20,11 @@ struct EditorScreen: View {
     }
 
     var body: some View {
-        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus)
+        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus) { id in
+            #if os(iOS)
+            editingDrawing = viewModel.drawing(id: id)
+            #endif
+        }
             .ignoresSafeArea(.container, edges: .bottom)
             .navigationTitle(viewModel.page.isBlank ? "" : viewModel.title)
             #if os(iOS)

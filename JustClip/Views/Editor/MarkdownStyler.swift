@@ -4,106 +4,205 @@ import JustClipDomain
 import UIKit
 typealias PlatformFont = UIFont
 typealias PlatformColor = UIColor
+typealias PlatformImage = UIImage
+typealias TextStorageEditActions = NSTextStorage.EditActions
 #else
 import AppKit
 typealias PlatformFont = NSFont
 typealias PlatformColor = NSColor
+typealias PlatformImage = NSImage
+typealias TextStorageEditActions = NSTextStorageEditActions
 #endif
 
-/// Turns the markdown in a text storage into rendered styling and hides the syntax.
+extension NSAttributedString.Key {
+    /// A ``BlockDecoration`` on every character of a paragraph that gets drawn decoration
+    /// (bullet, checkbox, quote bar, drawing). Read by ``MarkdownLayoutFragment``.
+    nonisolated static let markdownBlock = NSAttributedString.Key("justclip.markdownBlock")
+    /// Marks markdown syntax that's hidden from view.
+    nonisolated static let markdownSyntax = NSAttributedString.Key("justclip.markdownSyntax")
+}
+
+/// What a paragraph's layout fragment draws besides its text.
 ///
-/// Scaffold version: it hides markup by making it tiny and transparent, and restyles
-/// the whole page on every edit. Next steps for the editor milestone:
-///  - restyle only the edited paragraphs (`MarkdownParser.parse(_:in:)` already supports it),
-///  - draw checkboxes and bullets as glyphs instead of showing `- [ ]` / `-`,
-///  - draw drawing lines as inline PencilKit canvases (text attachments / view providers),
-///  - replace the tiny-font trick with real hiding in the TextKit 2 layout.
+/// Built on the main actor by the styler, then only read (from whatever thread
+/// TextKit draws on), hence `@unchecked Sendable`.
+nonisolated final class BlockDecoration: NSObject, @unchecked Sendable {
+    enum Kind: Equatable {
+        case bullet
+        case checkbox(isChecked: Bool)
+        case quote
+        case drawing(id: UUID)
+    }
+
+    let kind: Kind
+    /// UTF-16 length of the hidden marker at the start of the paragraph.
+    let markerLength: Int
+    /// Checkbox symbol, pre-tinted.
+    let glyph: PlatformImage?
+    /// Rendered strokes for drawing paragraphs. Nil means "empty drawing".
+    let drawingImage: PlatformImage?
+    let drawingHeight: CGFloat
+
+    init(kind: Kind, markerLength: Int, glyph: PlatformImage? = nil, drawingImage: PlatformImage? = nil, drawingHeight: CGFloat = 0) {
+        self.kind = kind
+        self.markerLength = markerLength
+        self.glyph = glyph
+        self.drawingImage = drawingImage
+        self.drawingHeight = drawingHeight
+    }
+
+    override func isEqual(_ object: Any?) -> Bool {
+        guard let other = object as? BlockDecoration else { return false }
+        return kind == other.kind && markerLength == other.markerLength
+            && drawingImage === other.drawingImage && drawingHeight == other.drawingHeight
+    }
+}
+
+/// Turns markdown into rendered styling. The syntax stays in the text, but hidden.
+///
+/// Runs inside `NSTextStorage` processing on every edit, for the edited paragraphs only.
+/// Block markers (`- `, `- [ ] `, `> `, drawing lines) are hidden and replaced by
+/// decorations that ``MarkdownLayoutFragment`` draws.
 @MainActor
-enum MarkdownStyler {
+struct MarkdownStyler {
     #if os(iOS)
     static let bodySize: CGFloat = 17
     #else
     static let bodySize: CGFloat = 14
     #endif
+    static let listIndent: CGFloat = 28
+    static let quoteIndent: CGFloat = 18
+
+    var drawingImages: DrawingImageProvider?
 
     static var bodyFont: PlatformFont { .systemFont(ofSize: bodySize) }
 
-    static var baseAttributes: [NSAttributedString.Key: Any] {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = 4
-        paragraph.paragraphSpacing = 6
-        return [.font: bodyFont, .foregroundColor: PlatformColor.label, .paragraphStyle: paragraph]
+    static var baseParagraphStyle: NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        style.lineSpacing = 4
+        style.paragraphSpacing = 6
+        return style
     }
 
-    static func style(_ storage: NSTextStorage) {
-        let fullRange = NSRange(location: 0, length: storage.length)
-        storage.beginEditing()
-        defer { storage.endEditing() }
-        storage.setAttributes(baseAttributes, range: fullRange)
+    static var baseAttributes: [NSAttributedString.Key: Any] {
+        [.font: bodyFont, .foregroundColor: PlatformColor.label, .paragraphStyle: baseParagraphStyle]
+    }
 
-        for token in MarkdownParser.parse(storage.string) {
+    /// Restyles every paragraph touched by `range`.
+    func style(_ storage: NSTextStorage, paragraphsIn range: NSRange) {
+        let ns = storage.string as NSString
+        let clamped = NSRange(location: min(range.location, ns.length), length: min(range.length, ns.length - min(range.location, ns.length)))
+        let paragraphs = ns.paragraphRange(for: clamped)
+        guard paragraphs.length > 0 else { return }
+
+        storage.setAttributes(Self.baseAttributes, range: paragraphs)
+
+        for token in MarkdownParser.parse(storage.string, in: paragraphs) {
             let content = NSRange(token.content)
             switch token.kind {
             case .heading(let level):
-                storage.addAttribute(.font, value: headingFont(level: level), range: content)
-                hide(token.syntax, in: storage)
+                storage.addAttribute(.font, value: Self.headingFont(level: level), range: content)
+                let style = Self.paragraphStyle { $0.paragraphSpacingBefore = 6 }
+                storage.addAttribute(.paragraphStyle, value: style, range: ns.paragraphRange(for: content))
             case .bold:
-                addTrait(.bold, to: content, in: storage)
-                hide(token.syntax, in: storage)
+                Self.addTrait(.bold, to: content, in: storage)
             case .italic:
-                addTrait(.italic, to: content, in: storage)
-                hide(token.syntax, in: storage)
+                Self.addTrait(.italic, to: content, in: storage)
             case .code:
                 storage.addAttributes([
-                    .font: PlatformFont.monospacedSystemFont(ofSize: bodySize - 2, weight: .regular),
+                    .font: PlatformFont.monospacedSystemFont(ofSize: Self.bodySize - 2, weight: .regular),
                     .backgroundColor: PlatformColor.secondarySystemFill,
                 ], range: content)
-                hide(token.syntax, in: storage)
             case .link(let destination):
                 if let url = URL(string: destination) {
                     storage.addAttribute(.link, value: url, range: content)
                 }
-                hide(token.syntax, in: storage)
             case .quote:
                 storage.addAttribute(.foregroundColor, value: PlatformColor.secondaryLabel, range: content)
-                hide(token.syntax, in: storage)
+                decorate(token, as: .quote, indent: Self.quoteIndent, in: storage)
+            case .bullet:
+                decorate(token, as: .bullet, indent: Self.listIndent(for: token, in: ns), in: storage)
             case .checkbox(let isChecked):
-                // Marker stays visible (dimmed) until it's drawn as a tappable glyph.
-                dim(token.syntax, in: storage)
                 if isChecked {
                     storage.addAttributes([
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
                         .foregroundColor: PlatformColor.secondaryLabel,
                     ], range: content)
                 }
-            case .bullet:
-                dim(token.syntax, in: storage)
-            case .drawing:
-                // Placeholder until drawings render inline.
-                dim(token.syntax, in: storage)
+                decorate(token, as: .checkbox(isChecked: isChecked), indent: Self.listIndent(for: token, in: ns), in: storage)
+            case .drawing(let id):
+                decorateDrawing(token, id: id, in: storage)
             }
+            Self.hide(token.syntax, in: storage)
         }
     }
 
+    // MARK: - Decorations
+
+    private func decorate(_ token: MarkdownToken, as kind: BlockDecoration.Kind, indent: CGFloat, in storage: NSTextStorage) {
+        guard let marker = token.syntax.first else { return }
+        let paragraph = (storage.string as NSString).paragraphRange(for: NSRange(marker))
+        var glyph: PlatformImage?
+        if case .checkbox(let isChecked) = kind {
+            glyph = Self.checkboxGlyph(isChecked: isChecked)
+        }
+        let decoration = BlockDecoration(kind: kind, markerLength: marker.count, glyph: glyph)
+        let style = Self.paragraphStyle {
+            $0.firstLineHeadIndent = indent
+            $0.headIndent = indent
+        }
+        storage.addAttributes([.markdownBlock: decoration, .paragraphStyle: style], range: paragraph)
+    }
+
+    private func decorateDrawing(_ token: MarkdownToken, id: UUID, in storage: NSTextStorage) {
+        let paragraph = (storage.string as NSString).paragraphRange(for: NSRange(token.content))
+        let rendered = drawingImages?.rendered(for: id)
+        let height = rendered?.height ?? CGFloat(Drawing.defaultHeight)
+        let decoration = BlockDecoration(
+            kind: .drawing(id: id),
+            markerLength: token.content.count,
+            drawingImage: rendered?.image,
+            drawingHeight: height
+        )
+        let style = Self.paragraphStyle {
+            $0.minimumLineHeight = height + 12
+            $0.maximumLineHeight = height + 12
+            $0.lineSpacing = 0
+        }
+        storage.addAttributes([.markdownBlock: decoration, .paragraphStyle: style], range: paragraph)
+    }
+
     // MARK: - Helpers
+
+    private static func paragraphStyle(_ configure: (NSMutableParagraphStyle) -> Void) -> NSParagraphStyle {
+        let style = baseParagraphStyle.mutableCopy() as! NSMutableParagraphStyle
+        configure(style)
+        return style
+    }
+
+    /// Two spaces (or one tab) of leading whitespace per nesting level.
+    private static func listIndent(for token: MarkdownToken, in ns: NSString) -> CGFloat {
+        guard let marker = token.syntax.first else { return listIndent }
+        let markerText = ns.substring(with: NSRange(marker))
+        let spaces = markerText.prefix { $0 == " " || $0 == "\t" }
+            .reduce(0) { $0 + ($1 == "\t" ? 2 : 1) }
+        return listIndent * CGFloat(1 + spaces / 2)
+    }
 
     private static func headingFont(level: Int) -> PlatformFont {
         let scale: [CGFloat] = [1.6, 1.35, 1.2, 1.1, 1.05, 1.0]
         return .systemFont(ofSize: bodySize * scale[min(max(level, 1), 6) - 1], weight: .bold)
     }
 
+    /// Hides markup by shrinking it to nothing. The characters stay in the text so
+    /// ranges, undo and copy-as-markdown keep working.
     private static func hide(_ ranges: [Range<Int>], in storage: NSTextStorage) {
         for range in ranges {
             storage.addAttributes([
                 .font: PlatformFont.systemFont(ofSize: 0.01),
                 .foregroundColor: PlatformColor.clear,
+                .markdownSyntax: true,
             ], range: NSRange(range))
-        }
-    }
-
-    private static func dim(_ ranges: [Range<Int>], in storage: NSTextStorage) {
-        for range in ranges {
-            storage.addAttribute(.foregroundColor, value: PlatformColor.tertiaryLabel, range: NSRange(range))
         }
     }
 
@@ -125,10 +224,26 @@ enum MarkdownStyler {
             storage.addAttribute(.font, value: updated, range: subrange)
         }
     }
+
+    private static func checkboxGlyph(isChecked: Bool) -> PlatformImage? {
+        let name = isChecked ? "checkmark.circle.fill" : "circle"
+        #if os(iOS)
+        let configuration = UIImage.SymbolConfiguration(pointSize: bodySize, weight: .regular)
+        let color: UIColor = isChecked ? .tintColor : .tertiaryLabel
+        return UIImage(systemName: name, withConfiguration: configuration)?
+            .withTintColor(color, renderingMode: .alwaysOriginal)
+        #else
+        let color: NSColor = isChecked ? .controlAccentColor : .tertiaryLabelColor
+        let configuration = NSImage.SymbolConfiguration(pointSize: bodySize, weight: .regular)
+            .applying(.init(paletteColors: [color]))
+        return NSImage(systemSymbolName: name, accessibilityDescription: isChecked ? "Checked" : "Unchecked")?
+            .withSymbolConfiguration(configuration)
+        #endif
+    }
 }
 
 #if os(macOS)
-private extension NSColor {
+nonisolated extension NSColor {
     static var label: NSColor { .labelColor }
     static var secondaryLabel: NSColor { .secondaryLabelColor }
     static var tertiaryLabel: NSColor { .tertiaryLabelColor }

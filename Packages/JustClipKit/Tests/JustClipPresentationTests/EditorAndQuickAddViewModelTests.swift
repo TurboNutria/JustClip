@@ -45,6 +45,29 @@ struct EditorViewModelTests {
         #expect(try repository.page(id: viewModel.page.id) != nil)
         #expect(try repository.drawing(id: drawing.id) != nil)
     }
+
+    @Test("Drawing edits, local or synced, bump the drawing revision")
+    func drawingRevision() throws {
+        let repository = InMemoryPageRepository()
+        let viewModel = EditorViewModel(page: Page(body: "Sketch"), repository: repository)
+        var drawing = try #require(viewModel.insertDrawing())
+        viewModel.refreshFromStore()
+        let afterLoad = viewModel.drawingRevision
+
+        drawing.strokeData = Data([1])
+        viewModel.save(drawing)
+        #expect(viewModel.drawingRevision == afterLoad + 1)
+
+        // Another device edits the drawing.
+        drawing.modifiedAt = .now.addingTimeInterval(60)
+        try repository.save(drawing)
+        viewModel.refreshFromStore()
+        #expect(viewModel.drawingRevision == afterLoad + 2)
+
+        // Nothing changed: no bump.
+        viewModel.refreshFromStore()
+        #expect(viewModel.drawingRevision == afterLoad + 2)
+    }
 }
 
 @MainActor

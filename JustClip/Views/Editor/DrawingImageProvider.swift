@@ -1,0 +1,42 @@
+import JustClipDomain
+import PencilKit
+
+/// Renders drawings to images for the editor, and caches them.
+@MainActor
+final class DrawingImageProvider {
+    struct Rendered {
+        /// Nil for a drawing with no strokes yet.
+        let image: PlatformImage?
+        let height: CGFloat
+    }
+
+    private var cache: [UUID: Rendered] = [:]
+    private let load: (UUID) -> Drawing?
+
+    init(load: @escaping (UUID) -> Drawing?) {
+        self.load = load
+    }
+
+    func rendered(for id: UUID) -> Rendered {
+        if let cached = cache[id] { return cached }
+        let rendered = render(load(id))
+        cache[id] = rendered
+        return rendered
+    }
+
+    func invalidate() {
+        cache.removeAll()
+    }
+
+    private func render(_ drawing: Drawing?) -> Rendered {
+        let height = CGFloat(drawing?.height ?? Drawing.defaultHeight)
+        guard let drawing,
+              let strokes = try? PKDrawing(data: drawing.strokeData),
+              !strokes.strokes.isEmpty else {
+            return Rendered(image: nil, height: height)
+        }
+        // Crop to the strokes (plus a margin); the layout fragment scales it into the line.
+        let bounds = strokes.bounds.insetBy(dx: -8, dy: -8)
+        return Rendered(image: strokes.image(from: bounds, scale: 2), height: height)
+    }
+}

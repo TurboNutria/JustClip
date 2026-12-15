@@ -1,9 +1,13 @@
+import JustClipDomain
 import JustClipPresentation
 import SwiftUI
 
-// The editor wraps the system text view (TextKit 2) rather than SwiftUI's TextEditor,
-// because hiding markdown syntax and embedding PencilKit canvases needs layout control
+// The editor wraps the system text view (TextKit 2) rather than SwiftUI's TextEditor:
+// hiding markdown, drawing checkboxes and embedding drawings need layout control
 // TextEditor doesn't give. It also keeps Scribble working on iPad.
+//
+// Both platforms share `MarkdownEditorCore` (styling, decorations, hit testing) and the
+// pure editing rules in `MarkdownEditing` (cursor, delete, Return).
 
 #if os(iOS)
 import UIKit
@@ -11,61 +15,183 @@ import UIKit
 struct MarkdownTextView: UIViewRepresentable {
     let viewModel: EditorViewModel
     var autoFocus = false
+    var onOpenDrawing: (UUID) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel) }
 
     func makeUIView(context: Context) -> UITextView {
-        let textView = UITextView(usingTextLayoutManager: true)
-        textView.delegate = context.coordinator
+        let textView = MarkdownUITextView(usingTextLayoutManager: true)
         textView.backgroundColor = .clear
         textView.alwaysBounceVertical = true
         textView.keyboardDismissMode = .interactive
         textView.textContainerInset = UIEdgeInsets(top: 16, left: 12, bottom: 32, right: 12)
         textView.typingAttributes = MarkdownStyler.baseAttributes
-        context.coordinator.load(viewModel.text, into: textView)
-        if autoFocus {
-            Task { @MainActor in textView.becomeFirstResponder() }
-        }
+        context.coordinator.configure(textView)
+        textView.focusWhenShown = autoFocus
         return textView
     }
 
     func updateUIView(_ textView: UITextView, context: Context) {
-        // Reading `text` and `selection` here makes SwiftUI call us when they change
-        // from outside the text view (toolbar commands, iCloud updates).
-        let text = viewModel.text
-        let selection = viewModel.selection
-        if textView.text != text {
-            context.coordinator.load(text, into: textView)
-        }
-        if textView.selectedRange != selection, NSMaxRange(selection) <= (textView.text as NSString).length {
-            textView.selectedRange = selection
-        }
+        context.coordinator.onOpenDrawing = onOpenDrawing
+        // Reading these registers observation, so SwiftUI calls us when the
+        // ViewModel changes them (toolbar commands, iCloud updates, drawing saves).
+        context.coordinator.sync(
+            text: viewModel.text,
+            selection: viewModel.selection,
+            drawingRevision: viewModel.drawingRevision
+        )
     }
 
-    final class Coordinator: NSObject, UITextViewDelegate {
+    final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         let viewModel: EditorViewModel
+        let core: MarkdownEditorCore
+        var onOpenDrawing: (UUID) -> Void = { _ in }
+
+        private weak var textView: UITextView?
+        private var previousSelection = NSRange(location: 0, length: 0)
+        private var drawingRevision = -1
+        private var isAdjusting = false
 
         init(viewModel: EditorViewModel) {
             self.viewModel = viewModel
+            core = MarkdownEditorCore(drawingImages: DrawingImageProvider { [viewModel] in viewModel.drawing(id: $0) })
         }
 
-        func load(_ text: String, into textView: UITextView) {
-            let selection = textView.selectedRange
-            textView.text = text
-            MarkdownStyler.style(textView.textStorage)
-            let length = (text as NSString).length
-            textView.selectedRange = NSRange(location: min(selection.location, length), length: 0)
+        func configure(_ textView: UITextView) {
+            self.textView = textView
+            textView.delegate = self
+            core.attach(to: textView.textStorage, layoutManager: textView.textLayoutManager)
+            textView.text = viewModel.text
+            drawingRevision = viewModel.drawingRevision
+
+            let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
+            tap.delegate = self
+            textView.addGestureRecognizer(tap)
         }
+
+        /// Applies ViewModel changes as the smallest possible edit, so nothing jumps.
+        func sync(text: String, selection: NSRange, drawingRevision revision: Int) {
+            guard let textView else { return }
+            if let edit = TextDiff.minimalEdit(from: textView.text, to: text) {
+                isAdjusting = true
+                textView.textStorage.replaceCharacters(in: edit.range, with: edit.replacement)
+                textView.selectedRange = clamped(selection, in: textView)
+                previousSelection = textView.selectedRange
+                isAdjusting = false
+            } else if textView.selectedRange != selection {
+                isAdjusting = true
+                textView.selectedRange = clamped(selection, in: textView)
+                previousSelection = textView.selectedRange
+                isAdjusting = false
+            }
+            if revision != drawingRevision {
+                drawingRevision = revision
+                core.drawingImages.invalidate()
+                core.restyleAll(textView.textStorage)
+            }
+        }
+
+        // MARK: UITextViewDelegate
 
         func textViewDidChange(_ textView: UITextView) {
-            MarkdownStyler.style(textView.textStorage)
-            textView.typingAttributes = MarkdownStyler.baseAttributes
             viewModel.text = textView.text
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
+            guard !isAdjusting, textView.markedTextRange == nil else { return }
+            let snapped = MarkdownEditing.snappedSelection(textView.selectedRange, previous: previousSelection, in: textView.text)
+            if snapped != textView.selectedRange {
+                isAdjusting = true
+                textView.selectedRange = snapped
+                isAdjusting = false
+            }
+            previousSelection = snapped
+            viewModel.selection = snapped
+        }
+
+        func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            guard !isAdjusting, textView.markedTextRange == nil else { return true }
+
+            if text == "\n", let edit = MarkdownEditing.newlineEdit(replacing: range, in: textView.text) {
+                apply(edit, to: textView)
+                return false
+            }
+
+            if text.isEmpty, range.length == 1 {
+                let selection = textView.selectedRange
+                let isBackward = selection.length == 0 && selection.location == range.location + 1
+                let expanded = MarkdownEditing.expandedDeletion(range, in: textView.text, isBackward: isBackward)
+                if expanded != range {
+                    apply(.init(range: expanded, replacement: "", selection: NSRange(location: expanded.location, length: 0)), to: textView)
+                    return false
+                }
+            }
+            return true
+        }
+
+        private func apply(_ edit: MarkdownEditing.Edit, to textView: UITextView) {
+            guard edit.range.length > 0 || !edit.replacement.isEmpty,
+                  let start = textView.position(from: textView.beginningOfDocument, offset: edit.range.location),
+                  let end = textView.position(from: start, offset: edit.range.length),
+                  let range = textView.textRange(from: start, to: end) else { return }
+            isAdjusting = true
+            // Going through UITextInput keeps the edit on the undo stack.
+            textView.replace(range, withText: edit.replacement)
+            textView.selectedRange = clamped(edit.selection, in: textView)
+            isAdjusting = false
+            previousSelection = textView.selectedRange
+            viewModel.text = textView.text
             viewModel.selection = textView.selectedRange
         }
+
+        // MARK: Taps on checkboxes and drawings
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            hit(at: touch.location(in: textView)) != nil
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            false
+        }
+
+        @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
+            switch hit(at: gesture.location(in: textView)) {
+            case .checkbox(let location):
+                viewModel.toggleCheckbox(at: location)
+            case .drawing(let id):
+                onOpenDrawing(id)
+            case nil:
+                break
+            }
+        }
+
+        private func hit(at point: CGPoint) -> MarkdownEditorCore.Hit? {
+            guard let textView, let layoutManager = textView.textLayoutManager else { return nil }
+            let containerPoint = CGPoint(
+                x: point.x - textView.textContainerInset.left,
+                y: point.y - textView.textContainerInset.top
+            )
+            return core.hit(at: containerPoint, in: layoutManager)
+        }
+
+        private func clamped(_ range: NSRange, in textView: UITextView) -> NSRange {
+            let length = (textView.text as NSString).length
+            let location = min(range.location, length)
+            return NSRange(location: location, length: min(range.length, length - location))
+        }
+    }
+}
+
+/// UITextView that can take focus as soon as it's on screen. Asking earlier
+/// (right after creation) silently fails because it isn't in a window yet.
+final class MarkdownUITextView: UITextView {
+    var focusWhenShown = false
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard focusWhenShown, window != nil else { return }
+        focusWhenShown = false
+        becomeFirstResponder()
     }
 }
 
@@ -75,13 +201,12 @@ import AppKit
 struct MarkdownTextView: NSViewRepresentable {
     let viewModel: EditorViewModel
     var autoFocus = false
+    var onOpenDrawing: (UUID) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
-        let textView = scrollView.documentView as! NSTextView
-        textView.delegate = context.coordinator
+        let textView = MarkdownNSTextView(usingTextLayoutManager: true)
         textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true
@@ -89,52 +214,165 @@ struct MarkdownTextView: NSViewRepresentable {
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.textContainerInset = NSSize(width: 16, height: 16)
         textView.typingAttributes = MarkdownStyler.baseAttributes
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.minSize = .zero
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        textView.textContainer?.widthTracksTextView = true
+
+        let scrollView = NSScrollView()
+        scrollView.hasVerticalScroller = true
         scrollView.drawsBackground = false
-        context.coordinator.load(viewModel.text, into: textView)
-        if autoFocus {
-            Task { @MainActor in textView.window?.makeFirstResponder(textView) }
-        }
+        scrollView.documentView = textView
+
+        context.coordinator.configure(textView)
+        textView.focusWhenShown = autoFocus
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        guard let textView = scrollView.documentView as? NSTextView else { return }
-        let text = viewModel.text
-        let selection = viewModel.selection
-        if textView.string != text {
-            context.coordinator.load(text, into: textView)
-        }
-        if textView.selectedRange() != selection, NSMaxRange(selection) <= (textView.string as NSString).length {
-            textView.setSelectedRange(selection)
-        }
+        context.coordinator.onOpenDrawing = onOpenDrawing
+        context.coordinator.sync(
+            text: viewModel.text,
+            selection: viewModel.selection,
+            drawingRevision: viewModel.drawingRevision
+        )
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
         let viewModel: EditorViewModel
+        let core: MarkdownEditorCore
+        var onOpenDrawing: (UUID) -> Void = { _ in }
+
+        private weak var textView: MarkdownNSTextView?
+        private var drawingRevision = -1
+        private var isAdjusting = false
 
         init(viewModel: EditorViewModel) {
             self.viewModel = viewModel
+            core = MarkdownEditorCore(drawingImages: DrawingImageProvider { [viewModel] in viewModel.drawing(id: $0) })
         }
 
-        func load(_ text: String, into textView: NSTextView) {
-            let selection = textView.selectedRange()
-            textView.string = text
-            if let storage = textView.textStorage { MarkdownStyler.style(storage) }
-            let length = (text as NSString).length
-            textView.setSelectedRange(NSRange(location: min(selection.location, length), length: 0))
+        func configure(_ textView: MarkdownNSTextView) {
+            self.textView = textView
+            textView.delegate = self
+            if let storage = textView.textStorage {
+                core.attach(to: storage, layoutManager: textView.textLayoutManager)
+            }
+            textView.string = viewModel.text
+            drawingRevision = viewModel.drawingRevision
+            textView.clickHandler = { [weak self] point in self?.handleClick(at: point) ?? false }
         }
+
+        func sync(text: String, selection: NSRange, drawingRevision revision: Int) {
+            guard let textView, let storage = textView.textStorage else { return }
+            if let edit = TextDiff.minimalEdit(from: textView.string, to: text) {
+                isAdjusting = true
+                storage.replaceCharacters(in: edit.range, with: edit.replacement)
+                textView.setSelectedRange(clamped(selection, in: textView))
+                isAdjusting = false
+            } else if textView.selectedRange() != selection {
+                isAdjusting = true
+                textView.setSelectedRange(clamped(selection, in: textView))
+                isAdjusting = false
+            }
+            if revision != drawingRevision {
+                drawingRevision = revision
+                core.drawingImages.invalidate()
+                core.restyleAll(storage)
+            }
+        }
+
+        // MARK: NSTextViewDelegate
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
-            if let storage = textView.textStorage { MarkdownStyler.style(storage) }
-            textView.typingAttributes = MarkdownStyler.baseAttributes
             viewModel.text = textView.string
+        }
+
+        func textView(_ textView: NSTextView, willChangeSelectionFromCharacterRange old: NSRange, toCharacterRange new: NSRange) -> NSRange {
+            guard !isAdjusting, !textView.hasMarkedText() else { return new }
+            return MarkdownEditing.snappedSelection(new, previous: old, in: textView.string)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             viewModel.selection = textView.selectedRange()
         }
+
+        func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?) -> Bool {
+            guard !isAdjusting, !textView.hasMarkedText(), let text else { return true }
+
+            if text == "\n", let edit = MarkdownEditing.newlineEdit(replacing: range, in: textView.string) {
+                apply(edit, to: textView)
+                return false
+            }
+
+            if text.isEmpty, range.length == 1 {
+                let selection = textView.selectedRange()
+                let isBackward = selection.length == 0 && selection.location == range.location + 1
+                let expanded = MarkdownEditing.expandedDeletion(range, in: textView.string, isBackward: isBackward)
+                if expanded != range {
+                    apply(.init(range: expanded, replacement: "", selection: NSRange(location: expanded.location, length: 0)), to: textView)
+                    return false
+                }
+            }
+            return true
+        }
+
+        private func apply(_ edit: MarkdownEditing.Edit, to textView: NSTextView) {
+            guard edit.range.length > 0 || !edit.replacement.isEmpty else { return }
+            isAdjusting = true
+            // insertText(_:replacementRange:) registers undo and posts textDidChange.
+            textView.insertText(edit.replacement, replacementRange: edit.range)
+            textView.setSelectedRange(clamped(edit.selection, in: textView))
+            isAdjusting = false
+            viewModel.selection = textView.selectedRange()
+        }
+
+        // MARK: Clicks on checkboxes and drawings
+
+        private func handleClick(at point: CGPoint) -> Bool {
+            guard let textView, let layoutManager = textView.textLayoutManager else { return false }
+            switch core.hit(at: point, in: layoutManager) {
+            case .checkbox(let location):
+                viewModel.toggleCheckbox(at: location)
+                return true
+            case .drawing(let id):
+                onOpenDrawing(id)
+                return true
+            case nil:
+                return false
+            }
+        }
+
+        private func clamped(_ range: NSRange, in textView: NSTextView) -> NSRange {
+            let length = (textView.string as NSString).length
+            let location = min(range.location, length)
+            return NSRange(location: location, length: min(range.length, length - location))
+        }
+    }
+}
+
+/// NSTextView that lets the editor intercept clicks on checkboxes and drawings.
+final class MarkdownNSTextView: NSTextView {
+    /// Gets the click in text-container coordinates; returns true if it handled it.
+    var clickHandler: ((CGPoint) -> Bool)?
+    var focusWhenShown = false
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard focusWhenShown, let window else { return }
+        focusWhenShown = false
+        window.makeFirstResponder(self)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let origin = textContainerOrigin
+        if clickHandler?(CGPoint(x: point.x - origin.x, y: point.y - origin.y)) == true { return }
+        super.mouseDown(with: event)
     }
 }
 #endif
