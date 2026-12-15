@@ -3,6 +3,7 @@
   "groups": [{
     "layers": [{
       "name": "JustClip",
+      "position": { "scale": 1.2, "translation-in-points": [8, 24] },
       "glass-specializations": [{ "value": false }, { "appearance": "tinted", "value": true }],
       "image-name-specializations": [
         { "value": "Light.png" },
