@@ -45,7 +45,31 @@ struct DrawingCanvasView: UIViewRepresentable {
     }
 }
 
-/// Temporary full-screen drawing editor (see ``DrawingCanvasView``).
+extension PKDrawing {
+    static let blockMargin: CGFloat = 16
+
+    /// Strokes are stored in the drawing block's own coordinates (top-left of the block).
+    /// This moves them there and returns the block height they need.
+    func fittedToBlock(minimumHeight: CGFloat = InlineDrawingView.minimumHeight) -> (drawing: PKDrawing, height: CGFloat) {
+        guard !strokes.isEmpty else { return (self, max(minimumHeight, CGFloat(Drawing.defaultHeight))) }
+        let bounds = self.bounds
+        let shift = CGAffineTransform(
+            translationX: Self.blockMargin - bounds.minX,
+            y: Self.blockMargin - bounds.minY
+        )
+        let height = min(max(bounds.height + 2 * Self.blockMargin, minimumHeight), InlineDrawingView.maximumHeight)
+        return (transformed(using: shift), height)
+    }
+
+    /// True when the strokes spill outside a block of this size.
+    func overflows(height: CGFloat) -> Bool {
+        guard !strokes.isEmpty else { return false }
+        let bounds = self.bounds
+        return bounds.minX < 0 || bounds.minY < 0 || bounds.maxY > height
+    }
+}
+
+/// Full-screen drawing editor, used on iPhone (iPad edits drawings inline).
 struct DrawingSheet: View {
     @State private var drawing: Drawing
     let onSave: (Drawing) -> Void
@@ -65,6 +89,13 @@ struct DrawingSheet: View {
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") {
+                            // The sheet's canvas is much bigger than the block; store the
+                            // strokes in block coordinates so they line up inline.
+                            if let strokes = try? PKDrawing(data: drawing.strokeData) {
+                                let fitted = strokes.fittedToBlock()
+                                drawing.strokeData = fitted.drawing.dataRepresentation()
+                                drawing.height = Double(fitted.height)
+                            }
                             drawing.modifiedAt = .now
                             onSave(drawing)
                             dismiss()

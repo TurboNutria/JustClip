@@ -91,9 +91,10 @@ nonisolated final class MarkdownLayoutFragment: NSTextLayoutFragment {
             guard let frame = drawingFrame?.offsetBy(dx: point.x, dy: point.y) else { return }
             if let image = decoration.drawingImage {
                 Self.drawImage(image, in: Self.aspectFit(image.size, in: frame), context: context)
-            } else {
+            } else if decoration.isEmptyDrawing {
                 drawEmptyDrawing(in: frame, context: context)
             }
+            // Otherwise (iOS) a live canvas on top of this paragraph shows the strokes.
         }
     }
 

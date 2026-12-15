@@ -15,9 +15,11 @@ import UIKit
 struct MarkdownTextView: UIViewRepresentable {
     let viewModel: EditorViewModel
     var autoFocus = false
+    /// iPad: drawings are live canvases edited in place. iPhone: tapping one calls `onOpenDrawing`.
+    var editsDrawingsInline = false
     var onOpenDrawing: (UUID) -> Void = { _ in }
 
-    func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel) }
+    func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel, editsDrawingsInline: editsDrawingsInline) }
 
     func makeUIView(context: Context) -> UITextView {
         let textView = MarkdownUITextView(usingTextLayoutManager: true)
@@ -38,31 +40,45 @@ struct MarkdownTextView: UIViewRepresentable {
         context.coordinator.sync(
             text: viewModel.text,
             selection: viewModel.selection,
-            drawingRevision: viewModel.drawingRevision
+            drawingRevision: viewModel.drawingRevision,
+            activeDrawingID: viewModel.activeDrawingID
         )
     }
 
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         let viewModel: EditorViewModel
         let core: MarkdownEditorCore
+        let editsDrawingsInline: Bool
         var onOpenDrawing: (UUID) -> Void = { _ in }
 
         private weak var textView: UITextView?
+        private var drawings: InlineDrawingController?
         private var previousSelection = NSRange(location: 0, length: 0)
         private var drawingRevision = -1
         private var isAdjusting = false
+        private var layoutScheduled = false
 
-        init(viewModel: EditorViewModel) {
+        init(viewModel: EditorViewModel, editsDrawingsInline: Bool) {
             self.viewModel = viewModel
-            core = MarkdownEditorCore(drawingImages: DrawingImageProvider { [viewModel] in viewModel.drawing(id: $0) })
+            self.editsDrawingsInline = editsDrawingsInline
+            // A live canvas shows the strokes on iOS, so no images are rendered here.
+            core = MarkdownEditorCore(drawingImages: DrawingImageProvider(rendersImages: false) { [viewModel] in viewModel.drawing(id: $0) })
         }
 
-        func configure(_ textView: UITextView) {
+        func configure(_ textView: MarkdownUITextView) {
             self.textView = textView
             textView.delegate = self
             core.attach(to: textView.textStorage, layoutManager: textView.textLayoutManager)
             textView.text = viewModel.text
             drawingRevision = viewModel.drawingRevision
+
+            drawings = InlineDrawingController(
+                textView: textView,
+                viewModel: viewModel,
+                startsDrawingsInBlankSpace: editsDrawingsInline
+            )
+            textView.onSizeChange = { [weak self] in self?.scheduleDrawingLayout() }
+            scheduleDrawingLayout()
 
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
             tap.delegate = self
@@ -70,7 +86,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         /// Applies ViewModel changes as the smallest possible edit, so nothing jumps.
-        func sync(text: String, selection: NSRange, drawingRevision revision: Int) {
+        func sync(text: String, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?) {
             guard let textView else { return }
             if let edit = TextDiff.minimalEdit(from: textView.text, to: text) {
                 isAdjusting = true
@@ -78,6 +94,7 @@ struct MarkdownTextView: UIViewRepresentable {
                 textView.selectedRange = clamped(selection, in: textView)
                 previousSelection = textView.selectedRange
                 isAdjusting = false
+                scheduleDrawingLayout()
             } else if textView.selectedRange != selection {
                 isAdjusting = true
                 textView.selectedRange = clamped(selection, in: textView)
@@ -88,6 +105,21 @@ struct MarkdownTextView: UIViewRepresentable {
                 drawingRevision = revision
                 core.drawingImages.invalidate()
                 core.restyleAll(textView.textStorage)
+                drawings?.reloadFromStore()
+                scheduleDrawingLayout()
+            }
+            drawings?.setActive(activeDrawingID)
+        }
+
+        /// Canvases follow the text layout, which TextKit updates after the current edit.
+        private func scheduleDrawingLayout() {
+            guard !layoutScheduled else { return }
+            layoutScheduled = true
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.layoutScheduled = false
+                self.drawings?.layout()
+                self.drawings?.setActive(self.viewModel.activeDrawingID)
             }
         }
 
@@ -95,6 +127,12 @@ struct MarkdownTextView: UIViewRepresentable {
 
         func textViewDidChange(_ textView: UITextView) {
             viewModel.text = textView.text
+            scheduleDrawingLayout()
+        }
+
+        func textViewDidBeginEditing(_ textView: UITextView) {
+            // Typing again ends drawing mode.
+            if viewModel.activeDrawingID != nil { viewModel.activeDrawingID = nil }
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -147,7 +185,11 @@ struct MarkdownTextView: UIViewRepresentable {
         // MARK: Taps on checkboxes and drawings
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            hit(at: touch.location(in: textView)) != nil
+            // Buttons inside a drawing block (Done) handle their own taps.
+            if touch.view is UIControl { return false }
+            // The Pencil draws on drawings; it shouldn't also count as a tap.
+            if touch.type == .pencil { return false }
+            return hit(at: touch.location(in: textView)) != nil
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -159,7 +201,11 @@ struct MarkdownTextView: UIViewRepresentable {
             case .checkbox(let location):
                 viewModel.toggleCheckbox(at: location)
             case .drawing(let id):
-                onOpenDrawing(id)
+                if editsDrawingsInline {
+                    viewModel.activeDrawingID = id
+                } else {
+                    onOpenDrawing(id)
+                }
             case nil:
                 break
             }
@@ -186,6 +232,17 @@ struct MarkdownTextView: UIViewRepresentable {
 /// (right after creation) silently fails because it isn't in a window yet.
 final class MarkdownUITextView: UITextView {
     var focusWhenShown = false
+    /// Called when the view's size changes (rotation, split view), so drawings can follow.
+    var onSizeChange: () -> Void = {}
+    private var lastSize: CGSize = .zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.size != lastSize {
+            lastSize = bounds.size
+            onSizeChange()
+        }
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -201,6 +258,8 @@ import AppKit
 struct MarkdownTextView: NSViewRepresentable {
     let viewModel: EditorViewModel
     var autoFocus = false
+    /// Unused on macOS: drawings are edited on iPad or iPhone.
+    var editsDrawingsInline = false
     var onOpenDrawing: (UUID) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel) }
@@ -251,7 +310,7 @@ struct MarkdownTextView: NSViewRepresentable {
 
         init(viewModel: EditorViewModel) {
             self.viewModel = viewModel
-            core = MarkdownEditorCore(drawingImages: DrawingImageProvider { [viewModel] in viewModel.drawing(id: $0) })
+            core = MarkdownEditorCore(drawingImages: DrawingImageProvider(rendersImages: true) { [viewModel] in viewModel.drawing(id: $0) })
         }
 
         func configure(_ textView: MarkdownNSTextView) {

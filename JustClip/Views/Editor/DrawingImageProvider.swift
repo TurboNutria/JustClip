@@ -1,19 +1,25 @@
 import JustClipDomain
 import PencilKit
 
-/// Renders drawings to images for the editor, and caches them.
+/// Measures drawings for the editor and, where needed, renders them to images.
+///
+/// macOS shows drawings as images. iOS overlays a live PencilKit canvas instead,
+/// so there it only needs heights and whether a drawing is empty.
 @MainActor
 final class DrawingImageProvider {
     struct Rendered {
-        /// Nil for a drawing with no strokes yet.
+        /// Nil for an empty drawing, or when images aren't rendered (iOS).
         let image: PlatformImage?
         let height: CGFloat
+        let isEmpty: Bool
     }
 
     private var cache: [UUID: Rendered] = [:]
     private let load: (UUID) -> Drawing?
+    private let rendersImages: Bool
 
-    init(load: @escaping (UUID) -> Drawing?) {
+    init(rendersImages: Bool, load: @escaping (UUID) -> Drawing?) {
+        self.rendersImages = rendersImages
         self.load = load
     }
 
@@ -33,10 +39,13 @@ final class DrawingImageProvider {
         guard let drawing,
               let strokes = try? PKDrawing(data: drawing.strokeData),
               !strokes.strokes.isEmpty else {
-            return Rendered(image: nil, height: height)
+            return Rendered(image: nil, height: height, isEmpty: true)
+        }
+        guard rendersImages else {
+            return Rendered(image: nil, height: height, isEmpty: false)
         }
         // Crop to the strokes (plus a margin); the layout fragment scales it into the line.
         let bounds = strokes.bounds.insetBy(dx: -8, dy: -8)
-        return Rendered(image: strokes.image(from: bounds, scale: 2), height: height)
+        return Rendered(image: strokes.image(from: bounds, scale: 2), height: height, isEmpty: false)
     }
 }
