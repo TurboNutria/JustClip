@@ -11,6 +11,9 @@ final class PageRecord {
     var id: UUID = UUID()
     var body: String = ""
     var sortKey: Double = 0
+    /// `PageColor` raw value; nil means automatic. Optional, so existing stores and
+    /// CloudKit records migrate without a default.
+    var colorName: String?
     var createdAt: Date = Date.now
     var modifiedAt: Date = Date.now
 

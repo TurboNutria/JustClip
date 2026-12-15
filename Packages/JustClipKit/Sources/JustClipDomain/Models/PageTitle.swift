@@ -6,7 +6,10 @@ public enum PageTitle {
     public static let placeholder = "New Page"
 
     public static func title(from body: String) -> String {
-        contentLines(of: body).first ?? placeholder
+        guard let first = contentLines(of: body).first else { return placeholder }
+        // A page that starts with a bare link reads better as its site: "amzn.eu".
+        if LinkText.isBareURL(first), let host = LinkText.host(of: first) { return host }
+        return first
     }
 
     public static func preview(from body: String) -> String {

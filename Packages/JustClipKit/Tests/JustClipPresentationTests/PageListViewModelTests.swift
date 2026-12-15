@@ -77,4 +77,37 @@ struct PageListViewModelTests {
         #expect(viewModel.pages.isEmpty)
         #expect(viewModel.selection == nil)
     }
+
+    @Test("New pages take the next colour, and a picked colour is saved")
+    func colours() throws {
+        let first = Page(body: "One", sortKey: 1024, color: .purple)
+        let repository = InMemoryPageRepository(pages: [first])
+        let viewModel = PageListViewModel(repository: repository)
+        viewModel.reload()
+        #expect(viewModel.nextColor == .green)
+
+        let id = viewModel.createPage()
+        #expect(viewModel.page(id: id)?.color == .green)
+
+        viewModel.setColor(.teal, for: first.id)
+        #expect(try repository.page(id: first.id)?.color == .teal)
+        #expect(try repository.page(id: first.id)?.modifiedAt == first.modifiedAt)
+    }
+
+    @Test("An open editor keeps a colour picked in the sidebar, even while typing")
+    func editorKeepsColour() async throws {
+        let page = Page(body: "Notes", color: .orange)
+        let repository = InMemoryPageRepository(pages: [page])
+        let editor = EditorViewModel(page: page, repository: repository, saveDelay: .milliseconds(10))
+        let list = PageListViewModel(repository: repository)
+        list.reload()
+
+        editor.editorDidChangeText("Notes!")       // a save is pending
+        list.setColor(.pink, for: page.id)
+        editor.refreshFromStore()
+        try await Task.sleep(for: .milliseconds(80)) // the pending save lands
+
+        #expect(try repository.page(id: page.id)?.color == .pink)
+        #expect(try repository.page(id: page.id)?.body == "Notes!")
+    }
 }

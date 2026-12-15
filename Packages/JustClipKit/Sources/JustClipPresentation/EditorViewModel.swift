@@ -197,11 +197,14 @@ public final class EditorViewModel {
 
     /// Picks up edits from another device, unless there are local edits waiting to save.
     public func refreshFromStore() {
-        if pendingSave == nil,
-           let stored = try? repository.page(id: page.id),
-           stored.modifiedAt > page.modifiedAt {
+        let stored = try? repository.page(id: page.id)
+        if pendingSave == nil, let stored, stored.modifiedAt > page.modifiedAt {
             lastTextChange = .external
             page = stored
+        } else if let stored, stored.color != page.color {
+            // A colour change (from the sidebar) isn't a text edit: take it even while
+            // typing is waiting to save, so the next save doesn't put the old colour back.
+            page.color = stored.color
         }
         refreshDrawingStamps()
     }
