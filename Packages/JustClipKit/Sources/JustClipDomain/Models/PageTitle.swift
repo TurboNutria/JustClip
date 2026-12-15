@@ -21,7 +21,7 @@ public enum PageTitle {
     static func contentLines(of body: String) -> [String] {
         body.split(whereSeparator: \.isNewline)
             .lazy
-            .filter { DrawingReference.drawingID(in: $0) == nil }
+            .filter { !ImageReference.isAttachmentLine($0) }
             .map { MarkdownParser.plainText(of: String($0)) }
             .filter { !$0.isEmpty }
             .prefix(2)

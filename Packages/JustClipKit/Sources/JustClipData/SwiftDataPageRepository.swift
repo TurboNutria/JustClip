@@ -72,6 +72,45 @@ public final class SwiftDataPageRepository: PageRepository {
         }
     }
 
+    // MARK: Images
+
+    public func image(id: UUID) throws -> PageImage? {
+        try imageRecord(id: id)?.domain
+    }
+
+    public func save(_ image: PageImage) throws {
+        if let record = try imageRecord(id: image.id) {
+            record.update(from: image)
+        } else {
+            guard let page = try pageRecord(id: image.pageID) else {
+                throw RepositoryError.pageNotFound(image.pageID)
+            }
+            let record = ImageRecord(image)
+            context.insert(record)
+            record.page = page
+        }
+        try context.save()
+    }
+
+    public func deleteImage(id: UUID) throws {
+        guard let record = try imageRecord(id: id) else { return }
+        context.delete(record)
+        try context.save()
+    }
+
+    public func imageSummaries() throws -> [DrawingSummary] {
+        try context.fetch(FetchDescriptor<ImageRecord>()).compactMap { record in
+            guard let pageID = record.page?.id else { return nil }
+            return DrawingSummary(id: record.id, pageID: pageID, modifiedAt: record.modifiedAt)
+        }
+    }
+
+    private func imageRecord(id: UUID) throws -> ImageRecord? {
+        var descriptor = FetchDescriptor<ImageRecord>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+
     // MARK: Changes
 
     public func changes() -> AsyncStream<Void> {

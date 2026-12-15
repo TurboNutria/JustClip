@@ -88,10 +88,16 @@ struct EditorScreen: View {
     }
 
     private func share(_ format: PageExport, label: LocalizedStringKey) -> some View {
-        let file = SharedPage(format: format, title: viewModel.title, text: viewModel.text) { [repository, pageID = viewModel.page.id] id in
-            guard let drawing = try? repository.drawing(id: id), drawing.pageID == pageID else { return nil }
-            return DrawingImageProvider.exportPNG(drawing)
-        }
+        let file = SharedPage(
+            format: format,
+            title: viewModel.title,
+            text: viewModel.text,
+            drawingPNG: { [repository, pageID = viewModel.page.id] id in
+                guard let drawing = try? repository.drawing(id: id), drawing.pageID == pageID else { return nil }
+                return DrawingImageProvider.exportPNG(drawing)
+            },
+            pageImage: { [repository] id in try? repository.image(id: id) }
+        )
         return ShareLink(item: file, preview: SharePreview(Text(verbatim: file.filename))) {
             Text(label)
         }
@@ -132,6 +138,7 @@ private nonisolated struct SharedPage: Transferable {
     let title: String
     let text: String
     let drawingPNG: @MainActor @Sendable (UUID) -> Data?
+    let pageImage: @MainActor @Sendable (UUID) -> PageImage?
 
     var filename: String { format.filename(title: title) }
 
@@ -145,16 +152,21 @@ private nonisolated struct SharedPage: Transferable {
         FileRepresentation(exportedContentType: type) { (page: SharedPage) in
             // Defer drawing lookups and rasterization until the share destination requests HTML.
             var images: [UUID: Data] = [:]
+            var pictures: [UUID: PageImage] = [:]
             if format == .html {
                 for id in Set(DrawingReference.drawingIDs(in: page.text)) {
                     try Task.checkCancellation()
                     images[id] = await page.drawingPNG(id)
                 }
+                for id in Set(ImageReference.imageIDs(in: page.text)) {
+                    try Task.checkCancellation()
+                    pictures[id] = await page.pageImage(id)
+                }
             }
             let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let url = directory.appending(path: page.filename)
-            try page.format.contents(text: page.text, title: page.title, drawingPNGs: images)
+            try page.format.contents(text: page.text, title: page.title, drawingPNGs: images, images: pictures)
                 .write(to: url, atomically: true, encoding: .utf8)
             return SentTransferredFile(url)
         }

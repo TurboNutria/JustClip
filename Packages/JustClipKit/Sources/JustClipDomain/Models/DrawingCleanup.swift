@@ -33,7 +33,26 @@ public enum DrawingCleanup {
         now: Date,
         gracePeriod: TimeInterval = gracePeriod
     ) -> [UUID] {
-        let referenced = Set(pages.flatMap { DrawingReference.drawingIDs(in: $0.body) })
+        orphans(referenced: Set(pages.flatMap { DrawingReference.drawingIDs(in: $0.body) }), pages: pages, attachments: drawings, now: now, gracePeriod: gracePeriod)
+    }
+
+    /// The same rules for images: unreferenced, and untouched for the grace period.
+    public static func orphanedImageIDs(
+        pages: [Page],
+        images: [DrawingSummary],
+        now: Date,
+        gracePeriod: TimeInterval = gracePeriod
+    ) -> [UUID] {
+        orphans(referenced: Set(pages.flatMap { ImageReference.imageIDs(in: $0.body) }), pages: pages, attachments: images, now: now, gracePeriod: gracePeriod)
+    }
+
+    private static func orphans(
+        referenced: Set<UUID>,
+        pages: [Page],
+        attachments drawings: [DrawingSummary],
+        now: Date,
+        gracePeriod: TimeInterval
+    ) -> [UUID] {
         let pageEdits = Dictionary(pages.map { ($0.id, $0.modifiedAt) }, uniquingKeysWith: max)
 
         return drawings.filter { drawing in
@@ -44,18 +63,19 @@ public enum DrawingCleanup {
         .map(\.id)
     }
 
-    /// Deletes orphaned drawings and returns how many were removed.
+    /// Deletes orphaned drawings and images, and returns how many were removed.
     @MainActor
     @discardableResult
     public static func run(using repository: any PageRepository, now: Date = .now) throws -> Int {
-        let orphans = orphanedDrawingIDs(
-            pages: try repository.pages(),
-            drawings: try repository.drawingSummaries(),
-            now: now
-        )
-        for id in orphans {
+        let pages = try repository.pages()
+        let drawings = orphanedDrawingIDs(pages: pages, drawings: try repository.drawingSummaries(), now: now)
+        for id in drawings {
             try repository.deleteDrawing(id: id)
         }
-        return orphans.count
+        let images = orphanedImageIDs(pages: pages, images: try repository.imageSummaries(), now: now)
+        for id in images {
+            try repository.deleteImage(id: id)
+        }
+        return drawings.count + images.count
     }
 }

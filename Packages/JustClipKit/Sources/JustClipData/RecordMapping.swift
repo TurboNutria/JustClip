@@ -45,3 +45,22 @@ extension DrawingRecord {
         return Drawing(id: id, pageID: pageID, strokeData: strokeData, height: height, modifiedAt: modifiedAt)
     }
 }
+
+extension ImageRecord {
+    convenience init(_ image: PageImage) {
+        self.init(id: image.id, data: image.data, pixelWidth: image.pixelWidth, pixelHeight: image.pixelHeight, modifiedAt: image.modifiedAt)
+    }
+
+    func update(from image: PageImage) {
+        data = image.data
+        pixelWidth = image.pixelWidth
+        pixelHeight = image.pixelHeight
+        modifiedAt = image.modifiedAt
+    }
+
+    /// Nil while CloudKit has delivered the image but not yet its page.
+    var domain: PageImage? {
+        guard let pageID = page?.id else { return nil }
+        return PageImage(id: id, pageID: pageID, data: data, pixelWidth: pixelWidth, pixelHeight: pixelHeight, modifiedAt: modifiedAt)
+    }
+}

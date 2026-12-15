@@ -13,6 +13,7 @@ extension EditCommand {
         case .format(.bullet): String(localized: "Bulleted List")
         case .toggleCheckbox: String(localized: "Check Item")
         case .insertDrawing: String(localized: "Insert Drawing")
+        case .insertImage: String(localized: "Insert Image")
         }
     }
 }

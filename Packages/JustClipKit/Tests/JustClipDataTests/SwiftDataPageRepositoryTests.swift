@@ -64,6 +64,19 @@ struct SwiftDataPageRepositoryTests {
         #expect(summaries == [DrawingSummary(id: drawing.id, pageID: page.id, modifiedAt: drawing.modifiedAt)])
     }
 
+    @Test("Images are stored with their page and deleted with it")
+    func images() throws {
+        let page = Page(body: "Photos")
+        try repository.save(page)
+        let image = PageImage(pageID: page.id, data: Data([9, 9]), pixelWidth: 4, pixelHeight: 3)
+        try repository.save(image)
+        #expect(try repository.image(id: image.id)?.data == Data([9, 9]))
+        #expect(try repository.imageSummaries().map(\.id) == [image.id])
+
+        try repository.deletePage(id: page.id)
+        #expect(try repository.image(id: image.id) == nil)
+    }
+
     @Test("A drawing for an unknown page is rejected")
     func orphanDrawing() {
         let pageID = UUID()

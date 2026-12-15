@@ -7,6 +7,7 @@ public enum EditCommand: Equatable, Sendable {
     case format(FormatCommand)
     case toggleCheckbox
     case insertDrawing
+    case insertImage
 }
 
 /// Where the latest change to ``EditorViewModel/text`` came from, so the editor knows
@@ -120,6 +121,36 @@ public final class EditorViewModel {
 
     // MARK: Drawings
 
+    /// Adds a picture (a pasted image, or a Continuity Sketch/photo/scan) on its own line
+    /// at the cursor, as one undoable step.
+    @discardableResult
+    public func insertImage(data: Data, pixelWidth: Int, pixelHeight: Int) -> PageImage? {
+        lastTextChange = .command(.insertImage)
+        let image = PageImage(pageID: page.id, data: data, pixelWidth: pixelWidth, pixelHeight: pixelHeight)
+        let ns = text as NSString
+        let location = min(selection.location, ns.length)
+        let needsLeadingBreak = location > 0 && ns.character(at: location - 1) != 0x0A
+        let line = (needsLeadingBreak ? "\n" : "") + ImageReference.markdown(for: image.id) + "\n"
+        text = ns.replacingCharacters(in: NSRange(location: location, length: 0), with: line)
+        selection = NSRange(location: location + line.utf16.count, length: 0)
+
+        // The page must exist before an image can point at it.
+        flush()
+        do {
+            try repository.save(image)
+            drawingStamps[image.id] = image.modifiedAt
+            drawingRevision += 1
+            return image
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    public func image(id: UUID) -> PageImage? {
+        try? repository.image(id: id)
+    }
+
     /// Adds an empty drawing on its own line at the cursor and returns it.
     @discardableResult
     public func insertDrawing() -> Drawing? {
@@ -213,6 +244,10 @@ public final class EditorViewModel {
         var stamps: [UUID: Date] = [:]
         for id in DrawingReference.drawingIDs(in: page.body) {
             stamps[id] = (try? repository.drawing(id: id))?.modifiedAt
+        }
+        // Images too: one synced after its line needs a redraw when it arrives.
+        for id in ImageReference.imageIDs(in: page.body) {
+            stamps[id] = (try? repository.image(id: id))?.modifiedAt
         }
         if stamps != drawingStamps {
             drawingStamps = stamps

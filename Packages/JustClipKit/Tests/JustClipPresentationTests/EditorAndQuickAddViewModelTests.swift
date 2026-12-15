@@ -171,6 +171,20 @@ struct EditorViewModelTests {
         #expect(viewModel.text == "Changed elsewhere")
     }
 
+    @Test("Inserting an image adds its line at the cursor, saves it, and is one undo step")
+    func insertImage() throws {
+        let repository = InMemoryPageRepository()
+        let viewModel = EditorViewModel(page: Page(body: "Sketch"), repository: repository)
+        viewModel.selection = NSRange(location: 6, length: 0)
+
+        let image = try #require(viewModel.insertImage(data: Data([1, 2]), pixelWidth: 40, pixelHeight: 20))
+
+        #expect(viewModel.text == "Sketch\n" + ImageReference.markdown(for: image.id) + "\n")
+        #expect(viewModel.lastTextChange == .command(.insertImage))
+        #expect(try repository.image(id: image.id)?.pageID == viewModel.page.id)
+        #expect(viewModel.image(id: image.id)?.pixelWidth == 40)
+    }
+
     @Test("Drawing edits, local or synced, bump the drawing revision")
     func drawingRevision() throws {
         let repository = InMemoryPageRepository()

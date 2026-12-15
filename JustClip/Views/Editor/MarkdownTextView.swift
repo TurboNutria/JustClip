@@ -1,6 +1,7 @@
 import JustClipDomain
 import JustClipPresentation
 import SwiftUI
+import UniformTypeIdentifiers
 
 // The editor wraps the system text view (TextKit 2) rather than SwiftUI's TextEditor:
 // hiding markdown, drawing checkboxes and embedding drawings need layout control
@@ -65,7 +66,10 @@ struct MarkdownTextView: UIViewRepresentable {
             self.viewModel = viewModel
             self.editsDrawingsInline = editsDrawingsInline
             // A live canvas shows the strokes on iOS, so no images are rendered here.
-            core = MarkdownEditorCore(drawingImages: DrawingImageProvider(rendersImages: false) { [viewModel] in viewModel.drawing(id: $0) })
+            core = MarkdownEditorCore(
+                drawingImages: DrawingImageProvider(rendersImages: false) { [viewModel] in viewModel.drawing(id: $0) },
+                pageImages: PageImageProvider { [viewModel] in viewModel.image(id: $0) }
+            )
         }
 
         func configure(_ textView: MarkdownUITextView) {
@@ -80,7 +84,11 @@ struct MarkdownTextView: UIViewRepresentable {
                 viewModel: viewModel,
                 startsDrawingsInBlankSpace: editsDrawingsInline
             )
-            textView.onSizeChange = { [weak self] in self?.scheduleDrawingLayout() }
+            textView.onSizeChange = { [weak self] in
+                self?.updateColumnWidth()
+                self?.scheduleDrawingLayout()
+            }
+            textView.onPasteImage = { [weak self] data in self?.insertImage(data) }
             textView.accessibilityActionsProvider = { [weak self] in self?.accessibilityActions() ?? [] }
             scheduleDrawingLayout()
 
@@ -131,6 +139,9 @@ struct MarkdownTextView: UIViewRepresentable {
                 drawings?.reloadFromStore()
                 scheduleDrawingLayout()
             }
+            // The selection callback skips this while adjusting. Without it, the empty
+            // line after an inserted image or drawing gets that block's line height.
+            if textView.markedTextRange == nil { textView.typingAttributes = core.typingAttributes }
             drawings?.setActive(activeDrawingID)
         }
 
@@ -265,6 +276,22 @@ struct MarkdownTextView: UIViewRepresentable {
             }
         }
 
+        /// Images are sized to the text column; keep that width current.
+        private func updateColumnWidth() {
+            guard let textView else { return }
+            let width = textView.textContainer.size.width - 2 * textView.textContainer.lineFragmentPadding
+            guard width > 0, abs(width - core.columnWidth) > 1 else { return }
+            core.columnWidth = width
+            core.restyleAll(textView.textStorage)
+        }
+
+        /// A pasted picture becomes an image line at the cursor (one undoable step).
+        private func insertImage(_ data: Data) {
+            guard let textView, let image = ImageNormalizer.normalize(data) else { return }
+            viewModel.selection = textView.selectedRange
+            viewModel.insertImage(data: image.data, pixelWidth: image.pixelWidth, pixelHeight: image.pixelHeight)
+        }
+
         private func openDrawing(_ id: UUID) {
             if editsDrawingsInline {
                 viewModel.activeDrawingID = id
@@ -294,6 +321,30 @@ struct MarkdownTextView: UIViewRepresentable {
 /// (right after creation) silently fails because it isn't in a window yet.
 final class MarkdownUITextView: UITextView {
     var focusWhenShown = false
+    /// Gets the data of a pasted picture.
+    var onPasteImage: (Data) -> Void = { _ in }
+
+    /// Pasting a picture (with no text alongside) inserts it as an image line.
+    override func paste(_ sender: Any?) {
+        let pasteboard = UIPasteboard.general
+        if !pasteboard.hasStrings, let data = Self.imageData(from: pasteboard) {
+            onPasteImage(data)
+            return
+        }
+        super.paste(sender)
+    }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(paste(_:)), UIPasteboard.general.hasImages { return true }
+        return super.canPerformAction(action, withSender: sender)
+    }
+
+    private static func imageData(from pasteboard: UIPasteboard) -> Data? {
+        for type in [UTType.png, .heic, .jpeg, .tiff] {
+            if let data = pasteboard.data(forPasteboardType: type.identifier) { return data }
+        }
+        return pasteboard.image?.pngData()
+    }
     var accessibilityActionsProvider: () -> [UIAccessibilityCustomAction] = { [] }
 
     /// What VoiceOver reads: the page as it looks, not the markdown underneath.
@@ -388,7 +439,10 @@ struct MarkdownTextView: NSViewRepresentable {
 
         init(viewModel: EditorViewModel) {
             self.viewModel = viewModel
-            core = MarkdownEditorCore(drawingImages: DrawingImageProvider(rendersImages: true) { [viewModel] in viewModel.drawing(id: $0) })
+            core = MarkdownEditorCore(
+                drawingImages: DrawingImageProvider(rendersImages: true) { [viewModel] in viewModel.drawing(id: $0) },
+                pageImages: PageImageProvider { [viewModel] in viewModel.image(id: $0) }
+            )
         }
 
         func configure(_ textView: MarkdownNSTextView) {
@@ -400,6 +454,8 @@ struct MarkdownTextView: NSViewRepresentable {
             textView.string = viewModel.text
             drawingRevision = viewModel.drawingRevision
             textView.clickHandler = { [weak self] point in self?.handleClick(at: point) ?? false }
+            textView.onImageData = { [weak self] data in self?.insertImage(data) }
+            textView.onWidthChange = { [weak self] in self?.updateColumnWidth() }
             textView.accessibilityActionsProvider = { [weak self, weak textView] in
                 guard let self, let textView else { return [] }
                 // Drawings aren't editable on the Mac, so only checklist actions.
@@ -455,6 +511,7 @@ struct MarkdownTextView: NSViewRepresentable {
                 core.drawingImages.invalidate()
                 core.restyleAll(storage)
             }
+            if !textView.hasMarkedText() { textView.typingAttributes = core.typingAttributes }
         }
 
         // MARK: NSTextViewDelegate
@@ -507,6 +564,25 @@ struct MarkdownTextView: NSViewRepresentable {
             viewModel.selection = textView.selectedRange()
         }
 
+        // MARK: Images
+
+        /// Images are sized to the text column; keep that width current.
+        private func updateColumnWidth() {
+            guard let textView, let container = textView.textContainer, let storage = textView.textStorage else { return }
+            let width = container.size.width - 2 * container.lineFragmentPadding
+            guard width > 0, abs(width - core.columnWidth) > 1 else { return }
+            core.columnWidth = width
+            core.restyleAll(storage)
+        }
+
+        /// A picture from Continuity (Sketch, Photo, Scan) or a paste becomes an image
+        /// line at the cursor, as one undoable step.
+        private func insertImage(_ data: Data) {
+            guard let textView, let image = ImageNormalizer.normalize(data) else { return }
+            viewModel.selection = textView.selectedRange()
+            viewModel.insertImage(data: image.data, pixelWidth: image.pixelWidth, pixelHeight: image.pixelHeight)
+        }
+
         // MARK: Clicks on checkboxes and drawings
 
         private func handleClick(at point: CGPoint) -> Bool {
@@ -535,6 +611,61 @@ struct MarkdownTextView: NSViewRepresentable {
 final class MarkdownNSTextView: NSTextView {
     /// Gets the click in text-container coordinates; returns true if it handled it.
     var clickHandler: ((CGPoint) -> Bool)?
+    /// Gets the data of a picture from Continuity or a paste.
+    var onImageData: (Data) -> Void = { _ in }
+    var onWidthChange: () -> Void = {}
+
+    private static let imageTypes: [NSPasteboard.PasteboardType] = [
+        .png, .tiff, NSPasteboard.PasteboardType(UTType.jpeg.identifier),
+        NSPasteboard.PasteboardType(UTType.heic.identifier), .pdf,
+    ]
+
+    override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = newSize.width != frame.width
+        super.setFrameSize(newSize)
+        if widthChanged { onWidthChange() }
+    }
+
+    /// Continuity Camera and Sketch: saying we accept images is what puts
+    /// "Import from iPhone or iPad" (Take Photo, Scan Documents, Add Sketch) in the
+    /// editor's context menu.
+    override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?, returnType: NSPasteboard.PasteboardType?) -> Any? {
+        if let returnType, Self.imageTypes.contains(returnType), isEditable {
+            return self
+        }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
+
+    /// Receives the picture from the iPhone or iPad.
+    override func readSelection(from pboard: NSPasteboard) -> Bool {
+        if let data = Self.imageData(from: pboard) {
+            onImageData(data)
+            return true
+        }
+        return super.readSelection(from: pboard)
+    }
+
+    /// Pasting a picture (with no text alongside) inserts it as an image line.
+    override func paste(_ sender: Any?) {
+        let pasteboard = NSPasteboard.general
+        if pasteboard.string(forType: .string) == nil, let data = Self.imageData(from: pasteboard) {
+            onImageData(data)
+            return
+        }
+        super.paste(sender)
+    }
+
+    private static func imageData(from pasteboard: NSPasteboard) -> Data? {
+        for type in imageTypes where type != .pdf {
+            if let data = pasteboard.data(forType: type) { return data }
+        }
+        // A sketch can come as PDF: render it to a bitmap.
+        if let data = pasteboard.data(forType: .pdf), let image = NSImage(data: data),
+           let tiff = image.tiffRepresentation {
+            return tiff
+        }
+        return nil
+    }
     var accessibilityActionsProvider: () -> [NSAccessibilityCustomAction] = { [] }
 
     /// What VoiceOver reads: the page as it looks, not the markdown underneath.

@@ -148,7 +148,7 @@ public enum MarkdownEditing {
     static func hiddenRuns(in text: String, touching range: NSRange) -> [Run] {
         MarkdownParser.parse(text, in: range).flatMap { token -> [Run] in
             switch token.kind {
-            case .drawing:
+            case .drawing, .image:
                 [Run(range: token.content, kind: .wholeLine)]
             case .heading, .bullet, .checkbox, .quote:
                 token.syntax.map { Run(range: $0, kind: .blockPrefix) }

@@ -21,6 +21,13 @@ public protocol PageRepository: AnyObject {
     /// Drawings that arrived through iCloud before their page are left out.
     func drawingSummaries() throws -> [DrawingSummary]
 
+    func image(id: UUID) throws -> PageImage?
+    /// Inserts or updates. The image's page must already be saved.
+    func save(_ image: PageImage) throws
+    func deleteImage(id: UUID) throws
+    /// Every image whose page is known, without the picture data (cheap to list).
+    func imageSummaries() throws -> [DrawingSummary]
+
     /// Fires whenever stored data changes, locally or from another device via iCloud.
     func changes() -> AsyncStream<Void>
 }

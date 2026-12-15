@@ -30,7 +30,7 @@ nonisolated final class MarkdownLayoutFragment: NSTextLayoutFragment {
                 width: size,
                 height: size
             )
-        case .quote, .drawing:
+        case .quote, .drawing, .image:
             return nil
         }
     }
@@ -38,7 +38,11 @@ nonisolated final class MarkdownLayoutFragment: NSTextLayoutFragment {
     /// The drawing's box, in this fragment's coordinates. Spans the text column,
     /// since the fragment itself is only as wide as the (hidden) reference text.
     var drawingFrame: CGRect? {
-        guard let decoration, case .drawing = decoration.kind, let line = textLineFragments.first else { return nil }
+        guard let decoration, let line = textLineFragments.first else { return nil }
+        switch decoration.kind {
+        case .drawing, .image: break
+        default: return nil
+        }
         return CGRect(
             x: 0,
             y: line.typographicBounds.minY + 6,
@@ -95,6 +99,20 @@ nonisolated final class MarkdownLayoutFragment: NSTextLayoutFragment {
                 drawEmptyDrawing(in: frame, context: context)
             }
             // Otherwise (iOS) a live canvas on top of this paragraph shows the strokes.
+        case .image:
+            guard let frame = drawingFrame?.offsetBy(dx: point.x, dy: point.y) else { return }
+            if let image = decoration.drawingImage {
+                // Photos and scans get softly rounded corners, like the rest of the system.
+                let rect = Self.aspectFit(image.size, in: frame)
+                context.saveGState()
+                context.addPath(CGPath(roundedRect: rect, cornerWidth: 10, cornerHeight: 10, transform: nil))
+                context.clip()
+                Self.drawImage(image, in: rect, context: context)
+                context.restoreGState()
+            } else {
+                // Synced text arrived before the picture: hold its place.
+                drawEmptyDrawing(in: frame, context: context)
+            }
         }
     }
 

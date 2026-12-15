@@ -11,11 +11,13 @@ public enum MarkdownSpeech {
         public let checked: String
         public let unchecked: String
         public let drawing: String
+        public let image: String
 
-        public init(checked: String, unchecked: String, drawing: String) {
+        public init(checked: String, unchecked: String, drawing: String, image: String = "Image") {
             self.checked = checked
             self.unchecked = unchecked
             self.drawing = drawing
+            self.image = image
         }
     }
 
@@ -51,6 +53,7 @@ public enum MarkdownSpeech {
 
     private static func spokenLine(_ line: String, labels: Labels) -> String {
         if DrawingReference.drawingID(in: line) != nil { return labels.drawing }
+        if ImageReference.imageID(in: line) != nil { return labels.image }
         let text = MarkdownParser.plainText(of: line)
         if let token = MarkdownParser.parse(line).first, case .checkbox(let isChecked) = token.kind {
             return "\(isChecked ? labels.checked : labels.unchecked), \(text)"

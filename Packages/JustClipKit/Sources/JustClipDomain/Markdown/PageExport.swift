@@ -17,10 +17,10 @@ public enum PageExport: String, Sendable {
         return (stem.isEmpty ? "JustClip" : stem) + "." + rawValue
     }
 
-    public func contents(text: String, title: String, drawingPNGs: [UUID: Data] = [:]) -> String {
+    public func contents(text: String, title: String, drawingPNGs: [UUID: Data] = [:], images: [UUID: PageImage] = [:]) -> String {
         if self == .markdown { return text }
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            .map { render(String($0), drawingPNGs: drawingPNGs) }
+            .map { render(String($0), drawingPNGs: drawingPNGs, images: images) }
         if self == .plain { return lines.joined(separator: "\n") }
         return """
         <!doctype html>
@@ -36,7 +36,7 @@ public enum PageExport: String, Sendable {
         """
     }
 
-    private func render(_ line: String, drawingPNGs: [UUID: Data]) -> String {
+    private func render(_ line: String, drawingPNGs: [UUID: Data], images: [UUID: PageImage]) -> String {
         var tag = "div"
         var edits: [(Range<Int>, String)] = []
         for token in MarkdownParser.parse(line) {
@@ -54,6 +54,12 @@ public enum PageExport: String, Sendable {
                     opening = #"<img alt="Drawing" src="data:image/png;base64,\#(png.base64EncodedString())">"#
                 } else {
                     opening = "[Drawing]"
+                }
+            case .image(let id):
+                if self == .html, let image = images[id], !image.data.isEmpty {
+                    opening = #"<img alt="Image" src="data:\#(image.mimeType);base64,\#(image.data.base64EncodedString())">"#
+                } else {
+                    opening = "[Image]"
                 }
             case .bold: if self == .html { opening = "<strong>"; closing = "</strong>" }
             case .italic: if self == .html { opening = "<em>"; closing = "</em>" }

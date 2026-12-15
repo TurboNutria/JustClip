@@ -7,7 +7,8 @@ extension MarkdownSpeech.Labels {
         MarkdownSpeech.Labels(
             checked: String(localized: "checked"),
             unchecked: String(localized: "unchecked"),
-            drawing: String(localized: "Drawing")
+            drawing: String(localized: "Drawing"),
+            image: String(localized: "Image")
         )
     }
 }
