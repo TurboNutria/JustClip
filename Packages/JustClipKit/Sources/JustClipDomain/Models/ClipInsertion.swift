@@ -1,7 +1,7 @@
 import Foundation
 
 /// Where a quick-add clip goes in a page.
-public enum ClipPosition: String, CaseIterable, Sendable {
+public enum ClipPosition: String, CaseIterable, Codable, Sendable {
     /// Just below the title line, so the title stays put.
     case top
     case bottom

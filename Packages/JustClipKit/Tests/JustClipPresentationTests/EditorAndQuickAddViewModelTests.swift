@@ -272,3 +272,40 @@ struct QuickAddViewModelTests {
         #expect(try repository.pages().isEmpty)
     }
 }
+
+
+@MainActor
+@Suite("ShareViewModel")
+struct ShareViewModelTests {
+    let pages = [PageSummary(id: UUID(), title: "Reading"), PageSummary(id: UUID(), title: "Groceries")]
+
+    @Test("Defaults to the page used last time, else the last page, else a new page")
+    func defaultChoice() {
+        let inbox = InMemoryShareInbox(pages: pages)
+        #expect(ShareViewModel(text: "x", inbox: inbox, lastPageID: pages[0].id).choice == .page(pages[0].id))
+        #expect(ShareViewModel(text: "x", inbox: inbox, lastPageID: UUID()).choice == .page(pages[1].id))
+        #expect(ShareViewModel(text: "x", inbox: InMemoryShareInbox(), lastPageID: nil).choice == .newPage)
+    }
+
+    @Test("Adding drops the clip in the inbox with the chosen page and position")
+    func add() throws {
+        let inbox = InMemoryShareInbox(pages: pages)
+        let viewModel = ShareViewModel(text: "[A post](https://x.y)", inbox: inbox, lastPageID: nil)
+        viewModel.choice = .page(pages[0].id)
+        viewModel.position = .top
+        #expect(viewModel.add())
+
+        let clip = try #require(try inbox.pending().first)
+        #expect(clip.text == "[A post](https://x.y)")
+        #expect(clip.destination == .page(pages[0].id))
+        #expect(clip.position == .top)
+    }
+
+    @Test("Empty clips can't be added")
+    func empty() throws {
+        let inbox = InMemoryShareInbox()
+        let viewModel = ShareViewModel(text: "  ", inbox: inbox, lastPageID: nil)
+        #expect(!viewModel.add())
+        #expect(try inbox.pending().isEmpty)
+    }
+}

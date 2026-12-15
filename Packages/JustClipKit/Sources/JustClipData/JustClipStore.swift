@@ -17,6 +17,11 @@ public enum JustClipStore {
             "JustClip",
             schema: schema,
             isStoredInMemoryOnly: inMemory,
+            // Keep the database in the app's own container. With the default
+            // (`.automatic`), adding the App Group for the share extension would move
+            // the store into the group, and existing installs would open a new, empty
+            // database. The group only holds the share inbox (see `FileShareInbox`).
+            groupContainer: .none,
             cloudKitDatabase: sync == .iCloud ? .automatic : .none
         )
         return try ModelContainer(for: schema, configurations: configuration)
