@@ -34,7 +34,8 @@ struct QuickAddView: View {
                 Button {
                     viewModel.text = clipboard
                 } label: {
-                    Label("Paste: \(clipboard)", systemImage: "doc.on.clipboard")
+                    // Read the clipboard as it would look on the page: "Drawing", not markdown.
+                    Label("Paste: \(Self.readable(clipboard))", systemImage: "doc.on.clipboard")
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
@@ -101,6 +102,13 @@ struct QuickAddView: View {
 }
 
 extension QuickAddView {
+    /// One line of what `text` shows on a page, without markup.
+    static func readable(_ text: String) -> String {
+        MarkdownSpeech.spokenText(of: text, labels: .app)
+            .split(whereSeparator: \.isNewline)
+            .joined(separator: " · ")
+    }
+
     /// After a successful add, leave the ✓ up briefly, then close.
     private func finish(_ added: Bool) {
         guard added else { return }

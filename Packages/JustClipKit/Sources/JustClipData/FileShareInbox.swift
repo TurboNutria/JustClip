@@ -7,9 +7,16 @@ import JustClipDomain
 /// One file per clip (`Inbox/<id>.json`), written atomically, so the two processes never
 /// edit the same file at the same time. The page list is a single `Pages.json`.
 public struct FileShareInbox: ShareInbox {
+    /// iOS app groups use the "group." prefix; on the Mac they're prefixed with the
+    /// team ID (`$(TeamIdentifierPrefix)` in the entitlements).
+    #if os(macOS)
+    public static let appGroupID = "9L854LSJNS.dev.aurasilos.JustClip"
+    #else
     public static let appGroupID = "group.dev.aurasilos.JustClip"
+    #endif
 
-    private let inboxDirectory: URL
+    /// Where clips land; the app watches it on the Mac to import right away.
+    public let inboxDirectory: URL
     private let directoryFile: URL
 
     public init(directory: URL) {

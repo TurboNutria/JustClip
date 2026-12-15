@@ -19,6 +19,8 @@ final class AppDependencies {
     #if os(macOS)
     /// Set once the main window appears (see `JustClipApp`).
     var openMainWindow: () -> Void = {}
+    /// Mac preferences (the quick-add shortcut), shown in the Settings window.
+    let settings = AppSettings()
     private var menuBar: MenuBarController?
     #endif
 
@@ -26,13 +28,15 @@ final class AppDependencies {
         container = Self.makeContainer()
         repository = SwiftDataPageRepository(container: container)
         pageList = PageListViewModel(repository: repository)
-        #if os(iOS)
-        shareInbox = FileShareInbox.appGroup()
-        #else
-        shareInbox = nil
-        #endif
+        let inbox = FileShareInbox.appGroup()
+        shareInbox = inbox
         cleanUpDrawings()
         keepShareDirectoryCurrent()
+        #if os(macOS)
+        // The Mac app usually keeps running (menu bar), so import as soon as a clip lands
+        // instead of waiting to come to the front.
+        if let inbox { watchInbox(at: inbox.inboxDirectory) }
+        #endif
         #if os(macOS)
         startMenuBarWhenLaunched()
         #endif
@@ -53,7 +57,7 @@ final class AppDependencies {
 
     private func startMenuBar() {
         guard menuBar == nil else { return }
-        menuBar = MenuBarController(repository: repository) { [weak self] in
+        menuBar = MenuBarController(repository: repository, settings: settings) { [weak self] in
             NSApp.activate()
             if let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
                 window.makeKeyAndOrderFront(nil)
@@ -76,6 +80,23 @@ final class AppDependencies {
             log.error("Importing shared clips failed: \(error.localizedDescription, privacy: .public)")
         }
     }
+
+    #if os(macOS)
+    private var inboxWatcher: DispatchSourceFileSystemObject?
+
+    private func watchInbox(at directory: URL) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let descriptor = open(directory.path(percentEncoded: false), O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { self?.importSharedClips() }
+        }
+        source.setCancelHandler { close(descriptor) }
+        source.resume()
+        inboxWatcher = source
+    }
+    #endif
 
     /// Writes the page list the share extension shows, now and after every change.
     private func keepShareDirectoryCurrent() {
