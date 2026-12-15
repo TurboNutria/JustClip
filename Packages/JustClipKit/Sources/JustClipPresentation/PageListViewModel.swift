@@ -97,6 +97,11 @@ public final class PageListViewModel {
         reload()
     }
 
+    /// For image thumbnails in the list.
+    public func image(id: UUID) -> PageImage? {
+        try? repository.image(id: id)
+    }
+
     /// For drawing thumbnails in the list.
     public func drawing(id: UUID) -> Drawing? {
         try? repository.drawing(id: id)

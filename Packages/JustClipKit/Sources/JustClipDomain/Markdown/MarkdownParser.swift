@@ -15,6 +15,7 @@ public struct MarkdownToken: Equatable, Sendable {
         case checkbox(isChecked: Bool)
         case quote
         case drawing(id: UUID)
+        case image(id: UUID)
     }
 
     public let kind: Kind
@@ -60,6 +61,7 @@ public enum MarkdownParser {
         var hidden = IndexSet()
         for token in parseLine(ns, lineRange: NSRange(location: 0, length: ns.length)) {
             if case .drawing = token.kind { return "" }
+            if case .image = token.kind { return "" }
             for range in token.syntax { hidden.insert(integersIn: range) }
         }
         var result = ""
@@ -81,6 +83,10 @@ public enum MarkdownParser {
         if let id = DrawingReference.drawingID(in: line) {
             let full = offset..<(offset + lineRange.length)
             return [MarkdownToken(kind: .drawing(id: id), content: full, syntax: [full])]
+        }
+        if let id = ImageReference.imageID(in: line) {
+            let full = offset..<(offset + lineRange.length)
+            return [MarkdownToken(kind: .image(id: id), content: full, syntax: [full])]
         }
 
         var tokens: [MarkdownToken] = []

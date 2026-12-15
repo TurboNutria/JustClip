@@ -32,6 +32,8 @@ nonisolated final class BlockDecoration: NSObject, @unchecked Sendable {
         case checkbox(isChecked: Bool)
         case quote
         case drawing(id: UUID)
+        /// A picture; `drawingImage` holds it and `drawingHeight` its display height.
+        case image(id: UUID)
     }
 
     let kind: Kind
@@ -86,6 +88,9 @@ struct MarkdownStyler {
     static let quoteIndent: CGFloat = 18
 
     var drawingImages: DrawingImageProvider?
+    var pageImages: PageImageProvider?
+    /// Width of the text column, so images get the right height. Set by the editor.
+    var columnWidth: CGFloat = 560
     /// The page's colour, used for checked boxes.
     var accentColor: PlatformColor = .systemBlue
 
@@ -146,6 +151,8 @@ struct MarkdownStyler {
                     ], range: content)
                 }
                 decorate(token, as: .checkbox(isChecked: isChecked), indent: Self.listIndent(for: token, in: ns), in: storage)
+            case .image(let id):
+                decorateImage(token, id: id, in: storage)
             case .drawing(let id):
                 decorateDrawing(token, id: id, in: storage)
             }
@@ -166,6 +173,26 @@ struct MarkdownStyler {
         let style = Self.paragraphStyle {
             $0.firstLineHeadIndent = indent
             $0.headIndent = indent
+        }
+        storage.addAttributes([.markdownBlock: decoration, .paragraphStyle: style], range: paragraph)
+    }
+
+    private func decorateImage(_ token: MarkdownToken, id: UUID, in storage: NSTextStorage) {
+        let paragraph = (storage.string as NSString).paragraphRange(for: NSRange(token.content))
+        let loaded = pageImages?.image(for: id)
+        // Until a synced image arrives, a placeholder box holds its place.
+        let height = loaded.map { CGFloat($0.record.displayHeight(forWidth: Double(columnWidth))) } ?? 120
+        let decoration = BlockDecoration(
+            kind: .image(id: id),
+            markerLength: token.content.count,
+            drawingImage: loaded?.picture,
+            drawingHeight: height,
+            isEmptyDrawing: loaded?.picture == nil
+        )
+        let style = Self.paragraphStyle {
+            $0.minimumLineHeight = height + 12
+            $0.maximumLineHeight = height + 12
+            $0.lineSpacing = 0
         }
         storage.addAttributes([.markdownBlock: decoration, .paragraphStyle: style], range: paragraph)
     }

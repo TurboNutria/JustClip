@@ -10,7 +10,7 @@ public enum JustClipStore {
         case localOnly
     }
 
-    static let schema = Schema([PageRecord.self, DrawingRecord.self])
+    static let schema = Schema([PageRecord.self, DrawingRecord.self, ImageRecord.self])
 
     public static func makeContainer(sync: Sync = .iCloud, inMemory: Bool = false) throws -> ModelContainer {
         let configuration = ModelConfiguration(

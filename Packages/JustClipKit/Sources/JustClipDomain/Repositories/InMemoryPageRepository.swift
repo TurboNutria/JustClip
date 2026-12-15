@@ -5,6 +5,7 @@ import Foundation
 public final class InMemoryPageRepository: PageRepository {
     private var storedPages: [UUID: Page]
     private var storedDrawings: [UUID: Drawing] = [:]
+    private var storedImages: [UUID: PageImage] = [:]
     private var continuations: [UUID: AsyncStream<Void>.Continuation] = [:]
 
     public init(pages: [Page] = []) {
@@ -27,6 +28,7 @@ public final class InMemoryPageRepository: PageRepository {
     public func deletePage(id: UUID) throws {
         storedPages[id] = nil
         storedDrawings = storedDrawings.filter { $0.value.pageID != id }
+        storedImages = storedImages.filter { $0.value.pageID != id }
         notify()
     }
 
@@ -46,6 +48,26 @@ public final class InMemoryPageRepository: PageRepository {
 
     public func drawingSummaries() throws -> [DrawingSummary] {
         storedDrawings.values
+            .filter { storedPages[$0.pageID] != nil }
+            .map { DrawingSummary(id: $0.id, pageID: $0.pageID, modifiedAt: $0.modifiedAt) }
+    }
+
+    public func image(id: UUID) throws -> PageImage? {
+        storedImages[id]
+    }
+
+    public func save(_ image: PageImage) throws {
+        storedImages[image.id] = image
+        notify()
+    }
+
+    public func deleteImage(id: UUID) throws {
+        storedImages[id] = nil
+        notify()
+    }
+
+    public func imageSummaries() throws -> [DrawingSummary] {
+        storedImages.values
             .filter { storedPages[$0.pageID] != nil }
             .map { DrawingSummary(id: $0.id, pageID: $0.pageID, modifiedAt: $0.modifiedAt) }
     }

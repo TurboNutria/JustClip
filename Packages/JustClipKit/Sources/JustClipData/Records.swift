@@ -20,6 +20,9 @@ final class PageRecord {
     @Relationship(deleteRule: .cascade, inverse: \DrawingRecord.page)
     var drawings: [DrawingRecord]? = []
 
+    @Relationship(deleteRule: .cascade, inverse: \ImageRecord.page)
+    var images: [ImageRecord]? = []
+
     init(id: UUID, body: String, sortKey: Double, createdAt: Date, modifiedAt: Date) {
         self.id = id
         self.body = body
@@ -42,6 +45,25 @@ final class DrawingRecord {
         self.id = id
         self.strokeData = strokeData
         self.height = height
+        self.modifiedAt = modifiedAt
+    }
+}
+
+@Model
+final class ImageRecord {
+    var id: UUID = UUID()
+    /// PNG or JPEG. Stored outside the row and synced as a CloudKit asset.
+    @Attribute(.externalStorage) var data: Data = Data()
+    var pixelWidth: Int = 0
+    var pixelHeight: Int = 0
+    var modifiedAt: Date = Date.now
+    var page: PageRecord?
+
+    init(id: UUID, data: Data, pixelWidth: Int, pixelHeight: Int, modifiedAt: Date) {
+        self.id = id
+        self.data = data
+        self.pixelWidth = pixelWidth
+        self.pixelHeight = pixelHeight
         self.modifiedAt = modifiedAt
     }
 }

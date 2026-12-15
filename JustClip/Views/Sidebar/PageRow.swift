@@ -7,6 +7,7 @@ struct PageRow: View {
     @Environment(\.notebook) private var notebook
     let page: Page
     var drawing: (UUID) -> Drawing? = { _ in nil }
+    var image: (UUID) -> PageImage? = { _ in nil }
 
     private var overview: PageOverview { PageOverview.of(page.body) }
     private var tint: Color { page.displayColor.color }
@@ -56,6 +57,10 @@ struct PageRow: View {
             DrawingThumbnail(drawing: drawing(id))
                 .frame(height: 36)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        case .image(let id):
+            ImageThumbnail(image: image(id))
+                .frame(height: 44)
+                .frame(maxWidth: .infinity, alignment: .leading)
         case .text:
             if !overview.snippet.isEmpty {
                 Text(overview.snippet)
@@ -100,6 +105,8 @@ private struct KindTile: View {
             Image(systemName: "link")
         case .drawing:
             Image(systemName: "scribble")
+        case .image:
+            Image(systemName: "photo")
         case .text:
             Image(systemName: isBlank ? "plus" : "text.alignleft")
         }

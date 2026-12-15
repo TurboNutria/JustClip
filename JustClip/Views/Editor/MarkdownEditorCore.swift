@@ -35,9 +35,19 @@ final class MarkdownEditorCore: NSObject {
         set { styler.accentColor = newValue }
     }
 
-    init(drawingImages: DrawingImageProvider) {
+    let pageImages: PageImageProvider
+
+    init(drawingImages: DrawingImageProvider, pageImages: PageImageProvider) {
         self.drawingImages = drawingImages
+        self.pageImages = pageImages
         styler = MarkdownStyler(drawingImages: drawingImages)
+        styler.pageImages = pageImages
+    }
+
+    /// Width of the text column. Images are sized from it, so a change restyles them.
+    var columnWidth: CGFloat {
+        get { styler.columnWidth }
+        set { styler.columnWidth = newValue }
     }
 
     func attach(to storage: NSTextStorage, layoutManager: NSTextLayoutManager?) {
@@ -70,6 +80,8 @@ final class MarkdownEditorCore: NSObject {
         case .drawing(let id):
             guard let frame = fragment.drawingFrame, frame.contains(local) else { return nil }
             return .drawing(id: id)
+        case .image:
+            return nil
         case .bullet, .quote:
             return nil
         }

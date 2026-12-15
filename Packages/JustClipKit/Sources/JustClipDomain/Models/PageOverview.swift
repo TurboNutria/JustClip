@@ -10,6 +10,7 @@ public struct PageOverview: Equatable, Sendable {
         case link(host: String)
         case checklist(done: Int, total: Int)
         case drawing(id: UUID)
+        case image(id: UUID)
     }
 
     public let kind: Kind
@@ -27,7 +28,7 @@ public struct PageOverview: Equatable, Sendable {
         let rest = titleIndex.map { Array(lines[($0 + 1)...]) } ?? []
 
         let snippet = rest
-            .filter { DrawingReference.drawingID(in: $0) == nil }
+            .filter { !ImageReference.isAttachmentLine($0) }
             .map(MarkdownParser.plainText(of:))
             .filter { !$0.isEmpty }
             .prefix(2)
@@ -45,6 +46,9 @@ public struct PageOverview: Equatable, Sendable {
         }
         if let drawing = DrawingReference.drawingIDs(in: body).first {
             return PageOverview(kind: .drawing(id: drawing), snippet: snippet)
+        }
+        if let image = ImageReference.imageIDs(in: body).first {
+            return PageOverview(kind: .image(id: image), snippet: snippet)
         }
         return PageOverview(kind: .text, snippet: snippet)
     }

@@ -11,7 +11,7 @@ struct PageSidebar: View {
     var body: some View {
         List(selection: $viewModel.selection) {
             ForEach(viewModel.pages) { page in
-                PageRow(page: page) { viewModel.drawing(id: $0) }
+                PageRow(page: page, drawing: { viewModel.drawing(id: $0) }, image: { viewModel.image(id: $0) })
                     .tag(page.id)
                     .listRowBackground(Color.clear)
                     // Selection highlights in the page's own colour, not the app blue.
