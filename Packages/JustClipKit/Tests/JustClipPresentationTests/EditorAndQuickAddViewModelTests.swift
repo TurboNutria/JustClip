@@ -46,6 +46,27 @@ struct EditorViewModelTests {
         #expect(try repository.drawing(id: drawing.id) != nil)
     }
 
+    @Test("Drawing in the empty space below the text appends a drawing line with the strokes")
+    func appendDrawing() throws {
+        let repository = InMemoryPageRepository()
+        let viewModel = EditorViewModel(page: Page(body: "Notes"), repository: repository)
+        let revision = viewModel.drawingRevision
+
+        let drawing = try #require(viewModel.appendDrawing(strokeData: Data([7]), height: 300))
+
+        #expect(viewModel.text == "Notes\n" + DrawingReference.markdown(for: drawing.id) + "\n")
+        #expect(try repository.drawing(id: drawing.id)?.strokeData == Data([7]))
+        #expect(try repository.drawing(id: drawing.id)?.height == 300)
+        #expect(viewModel.drawingRevision == revision + 1)
+    }
+
+    @Test("Appending to a page that ends with a newline doesn't add a blank line")
+    func appendAfterNewline() throws {
+        let viewModel = EditorViewModel(page: Page(body: "Notes\n"), repository: InMemoryPageRepository())
+        let drawing = try #require(viewModel.appendDrawing(strokeData: Data(), height: 240))
+        #expect(viewModel.text == "Notes\n" + DrawingReference.markdown(for: drawing.id) + "\n")
+    }
+
     @Test("Drawing edits, local or synced, bump the drawing revision")
     func drawingRevision() throws {
         let repository = InMemoryPageRepository()

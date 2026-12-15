@@ -39,22 +39,34 @@ nonisolated final class BlockDecoration: NSObject, @unchecked Sendable {
     let markerLength: Int
     /// Checkbox symbol, pre-tinted.
     let glyph: PlatformImage?
-    /// Rendered strokes for drawing paragraphs. Nil means "empty drawing".
+    /// Rendered strokes for drawing paragraphs (macOS). On iOS a live canvas sits on
+    /// top of the paragraph instead, so this stays nil there.
     let drawingImage: PlatformImage?
     let drawingHeight: CGFloat
+    /// True while a drawing has no strokes; the fragment then draws a dashed placeholder.
+    let isEmptyDrawing: Bool
 
-    init(kind: Kind, markerLength: Int, glyph: PlatformImage? = nil, drawingImage: PlatformImage? = nil, drawingHeight: CGFloat = 0) {
+    init(
+        kind: Kind,
+        markerLength: Int,
+        glyph: PlatformImage? = nil,
+        drawingImage: PlatformImage? = nil,
+        drawingHeight: CGFloat = 0,
+        isEmptyDrawing: Bool = false
+    ) {
         self.kind = kind
         self.markerLength = markerLength
         self.glyph = glyph
         self.drawingImage = drawingImage
         self.drawingHeight = drawingHeight
+        self.isEmptyDrawing = isEmptyDrawing
     }
 
     override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? BlockDecoration else { return false }
         return kind == other.kind && markerLength == other.markerLength
             && drawingImage === other.drawingImage && drawingHeight == other.drawingHeight
+            && isEmptyDrawing == other.isEmptyDrawing
     }
 }
 
@@ -162,7 +174,8 @@ struct MarkdownStyler {
             kind: .drawing(id: id),
             markerLength: token.content.count,
             drawingImage: rendered?.image,
-            drawingHeight: height
+            drawingHeight: height,
+            isEmptyDrawing: rendered?.isEmpty ?? true
         )
         let style = Self.paragraphStyle {
             $0.minimumLineHeight = height + 12

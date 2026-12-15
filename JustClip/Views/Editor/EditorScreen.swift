@@ -20,7 +20,7 @@ struct EditorScreen: View {
     }
 
     var body: some View {
-        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus) { id in
+        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus, editsDrawingsInline: editsDrawingsInline) { id in
             #if os(iOS)
             editingDrawing = viewModel.drawing(id: id)
             #endif
@@ -67,6 +67,15 @@ struct EditorScreen: View {
         #endif
     }
 
+    /// iPad edits drawings in place; iPhone (no Pencil, small screen) uses a full-screen sheet.
+    private var editsDrawingsInline: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        false
+        #endif
+    }
+
     @ViewBuilder
     private var formatButtons: some View {
         Button("Heading", systemImage: "number") { viewModel.apply(.heading) }
@@ -77,7 +86,12 @@ struct EditorScreen: View {
         Button("Checklist", systemImage: "checklist") { viewModel.apply(.checkbox) }
         #if os(iOS)
         Button("Drawing", systemImage: "pencil.tip.crop.circle.badge.plus") {
-            editingDrawing = viewModel.insertDrawing()
+            guard let drawing = viewModel.insertDrawing() else { return }
+            if editsDrawingsInline {
+                viewModel.activeDrawingID = drawing.id
+            } else {
+                editingDrawing = drawing
+            }
         }
         #endif
     }

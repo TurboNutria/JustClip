@@ -12,6 +12,9 @@ public final class EditorViewModel {
     /// Goes up whenever a drawing in this page changes (here or on another device),
     /// so the editor knows to re-render drawing images.
     public private(set) var drawingRevision = 0
+    /// The drawing being edited inline (outlined, with the tool picker up). Nil when
+    /// the user is writing text. On iPhone drawings are edited in a sheet instead.
+    public var activeDrawingID: UUID?
 
     private let repository: any PageRepository
     private let saveDelay: Duration
@@ -67,6 +70,29 @@ public final class EditorViewModel {
         flush()
         do {
             try repository.save(drawing)
+            return drawing
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Adds a drawing on its own line at the end of the page, with strokes already in it.
+    /// Used when the Pencil starts drawing in the empty space below the text.
+    @discardableResult
+    public func appendDrawing(strokeData: Data, height: Double) -> Drawing? {
+        let drawing = Drawing(pageID: page.id, strokeData: strokeData, height: height)
+        var body = text
+        if !body.isEmpty, !body.hasSuffix("\n") { body += "\n" }
+        body += DrawingReference.markdown(for: drawing.id) + "\n"
+        text = body
+        selection = NSRange(location: (body as NSString).length, length: 0)
+
+        flush()
+        do {
+            try repository.save(drawing)
+            drawingStamps[drawing.id] = drawing.modifiedAt
+            drawingRevision += 1
             return drawing
         } catch {
             errorMessage = error.localizedDescription
