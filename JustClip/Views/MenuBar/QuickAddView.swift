@@ -5,19 +5,21 @@ import JustClipPresentation
 import SwiftUI
 
 /// The menu bar popover: type or paste a clip, pick a page, press Return.
-///
-/// Not yet wired: the global ⌃⌥Space hotkey (planned with the `KeyboardShortcuts`
-/// package) and closing the popover automatically after adding.
+/// Shown by ``MenuBarController`` from the menu bar icon or the global hotkey.
 struct QuickAddView: View {
     @State private var viewModel: QuickAddViewModel
     @State private var clipboard: String?
     @FocusState private var isFieldFocused: Bool
     @AppStorage("quickAdd.lastTargetPageID") private var lastTargetPageID = ""
-    @Environment(\.openWindow) private var openWindow
+    /// Closes the popover. Called shortly after a clip is added, so the ✓ is seen.
+    private let onFinish: () -> Void
+    private let onOpenApp: () -> Void
 
-    init(repository: any PageRepository) {
+    init(repository: any PageRepository, onFinish: @escaping () -> Void = {}, onOpenApp: @escaping () -> Void = {}) {
         let lastTarget = UserDefaults.standard.string(forKey: "quickAdd.lastTargetPageID").flatMap(UUID.init(uuidString:))
         _viewModel = State(initialValue: QuickAddViewModel(repository: repository, lastTargetPageID: lastTarget))
+        self.onFinish = onFinish
+        self.onOpenApp = onOpenApp
     }
 
     var body: some View {
@@ -26,7 +28,7 @@ struct QuickAddView: View {
                 .lineLimit(3...8)
                 .textFieldStyle(.roundedBorder)
                 .focused($isFieldFocused)
-                .onSubmit(viewModel.add)
+                .onSubmit { finish(viewModel.add()) }
 
             if let clipboard, viewModel.text.isEmpty {
                 Button {
@@ -57,11 +59,11 @@ struct QuickAddView: View {
             }
 
             HStack {
-                Button("New Page from Clip", action: viewModel.addToNewPage)
+                Button("New Page from Clip") { finish(viewModel.addToNewPage()) }
                     .keyboardShortcut("n")
                     .disabled(!viewModel.canAdd)
                 Spacer()
-                Button("Add", action: viewModel.add)
+                Button("Add") { finish(viewModel.add()) }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.glassProminent)
                     .disabled(!viewModel.canAdd)
@@ -78,10 +80,7 @@ struct QuickAddView: View {
 
             Divider()
 
-            Button("Open JustClip") {
-                openWindow(id: SceneID.main)
-                NSApp.activate()
-            }
+            Button("Open JustClip", action: onOpenApp)
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .keyboardShortcut("o")
@@ -97,6 +96,17 @@ struct QuickAddView: View {
         }
         .onChange(of: viewModel.targetPageID) { _, id in
             lastTargetPageID = id?.uuidString ?? ""
+        }
+    }
+}
+
+extension QuickAddView {
+    /// After a successful add, leave the ✓ up briefly, then close.
+    private func finish(_ added: Bool) {
+        guard added else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            onFinish()
         }
     }
 }

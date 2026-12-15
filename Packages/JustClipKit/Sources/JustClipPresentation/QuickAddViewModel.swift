@@ -40,28 +40,30 @@ public final class QuickAddViewModel {
     }
 
     /// Adds the clip to the target page (or a new page if there are none).
-    public func add() {
-        guard canAdd else { return }
+    /// Returns true when the clip was saved, so the popover knows it can close.
+    @discardableResult
+    public func add() -> Bool {
+        guard canAdd else { return false }
         guard var page = targetPage else {
-            addToNewPage()
-            return
+            return addToNewPage()
         }
         page.body = ClipInsertion.inserting(text, into: page.body, at: position)
         page.modifiedAt = .now
-        commit(page)
+        return commit(page)
     }
 
     /// Makes a new page whose first line (and title) is the clip.
-    public func addToNewPage() {
-        guard canAdd else { return }
+    @discardableResult
+    public func addToNewPage() -> Bool {
+        guard canAdd else { return false }
         let page = Page(
             body: text.trimmingCharacters(in: .whitespacesAndNewlines),
             sortKey: PageOrdering.key(after: pages.last?.sortKey)
         )
-        commit(page)
+        return commit(page)
     }
 
-    private func commit(_ page: Page) {
+    private func commit(_ page: Page) -> Bool {
         do {
             try repository.save(page)
             targetPageID = page.id
@@ -69,8 +71,10 @@ public final class QuickAddViewModel {
             confirmation = "Added to \(page.title)"
             errorMessage = nil
             pages = try repository.pages()
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 }

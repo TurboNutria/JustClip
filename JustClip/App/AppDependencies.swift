@@ -3,6 +3,9 @@ import JustClipDomain
 import JustClipPresentation
 import OSLog
 import SwiftData
+#if os(macOS)
+import AppKit
+#endif
 
 /// Composition root: the only place that knows which concrete repository the app uses.
 @MainActor
@@ -11,12 +14,47 @@ final class AppDependencies {
     let pageList: PageListViewModel
     private let container: ModelContainer
 
+    #if os(macOS)
+    /// Set once the main window appears (see `JustClipApp`).
+    var openMainWindow: () -> Void = {}
+    private var menuBar: MenuBarController?
+    #endif
+
     init() {
         container = Self.makeContainer()
         repository = SwiftDataPageRepository(container: container)
         pageList = PageListViewModel(repository: repository)
         cleanUpDrawings()
+        #if os(macOS)
+        startMenuBarWhenLaunched()
+        #endif
     }
+
+    #if os(macOS)
+    /// The status item and hotkey need a running NSApplication, which SwiftUI hasn't
+    /// finished setting up when this object is created.
+    private func startMenuBarWhenLaunched() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didFinishLaunchingNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.startMenuBar() }
+        }
+    }
+
+    private func startMenuBar() {
+        guard menuBar == nil else { return }
+        menuBar = MenuBarController(repository: repository) { [weak self] in
+            NSApp.activate()
+            if let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                self?.openMainWindow()
+            }
+        }
+    }
+    #endif
 
     /// Removes drawings no page refers to any more (see `DrawingCleanup` for the rules).
     /// Runs once per launch, after the first frame.
