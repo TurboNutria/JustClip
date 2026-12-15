@@ -16,7 +16,7 @@
 	</array>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>$(TeamIdentifierPrefix)dev.aurasilos.JustClip</string>
+		<string>group.dev.aurasilos.JustClip</string>
 	</array>
 </dict>
 </plist>
