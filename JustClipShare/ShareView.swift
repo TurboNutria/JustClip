@@ -9,7 +9,46 @@ struct ShareView: View {
     let onAdded: () -> Void
 
     var body: some View {
+        #if os(iOS)
         NavigationStack {
+            form
+                .navigationTitle("JustClip")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", action: onCancel)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Add") { add() }
+                            .disabled(!viewModel.canAdd)
+                    }
+                }
+        }
+        #else
+        // The Mac share window has no toolbar: title on top, buttons at the bottom.
+        VStack(spacing: 0) {
+            Text("Add to JustClip")
+                .font(.headline)
+                .padding(.top, 14)
+            form
+            HStack {
+                Spacer()
+                Button("Cancel", action: onCancel)
+                    .keyboardShortcut(.cancelAction)
+                Button("Add") { add() }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!viewModel.canAdd)
+            }
+            .padding([.horizontal, .bottom], 16)
+        }
+        #endif
+    }
+
+    private func add() {
+        if viewModel.add() { onAdded() }
+    }
+
+    private var form: some View {
             Form {
                 Section {
                     TextField("Clip", text: $viewModel.text, axis: .vertical)
@@ -39,20 +78,7 @@ struct ShareView: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
-            .navigationTitle("JustClip")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        if viewModel.add() { onAdded() }
-                    }
-                    .disabled(!viewModel.canAdd)
-                }
-            }
-        }
+            .formStyle(.grouped)
     }
 }
 
@@ -61,17 +87,15 @@ struct ShareUnavailableView: View {
     let onClose: () -> Void
 
     var body: some View {
-        NavigationStack {
+        VStack {
             ContentUnavailableView(
                 "Can't Add to JustClip",
                 systemImage: "exclamationmark.triangle",
                 description: Text("JustClip's shared storage isn't available. Try reinstalling JustClip.")
             )
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", action: onClose)
-                }
-            }
+            Button("Close", action: onClose)
+                .keyboardShortcut(.cancelAction)
+                .padding(.bottom, 16)
         }
     }
 }

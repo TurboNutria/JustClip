@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import JustClipDomain
+import JustClipPresentation
 import SwiftUI
 
 /// The menu bar icon and its quick-add popover.
@@ -10,19 +11,21 @@ import SwiftUI
 @MainActor
 final class MenuBarController: NSObject, NSPopoverDelegate {
     private let repository: any PageRepository
+    private let settings: AppSettings
     private let openMainWindow: () -> Void
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private var hotKey: GlobalHotKey?
+    private var settingsObservation: Task<Void, Never>?
 
-    init(repository: any PageRepository, openMainWindow: @escaping () -> Void) {
+    init(repository: any PageRepository, settings: AppSettings, openMainWindow: @escaping () -> Void) {
         self.repository = repository
+        self.settings = settings
         self.openMainWindow = openMainWindow
         super.init()
 
         if let button = statusItem.button {
             button.image = NSImage(systemSymbolName: "scissors", accessibilityDescription: "JustClip")
-            button.toolTip = String(localized: "Quick add to JustClip (\(GlobalHotKey.Shortcut.quickAdd.displayName))")
             button.target = self
             button.action = #selector(toggle)
         }
@@ -31,11 +34,27 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         popover.animates = true
         popover.delegate = self
 
-        hotKey = GlobalHotKey(.quickAdd) { [weak self] in self?.toggle() }
+        hotKey = GlobalHotKey { [weak self] in self?.toggle() }
+        followSettings()
     }
 
-    /// False when another app already owns the shortcut; the menu bar icon still works.
-    var isHotKeyRegistered: Bool { hotKey != nil }
+    /// Registers the shortcut from Settings, and again whenever it changes. Pauses it
+    /// while Settings records a new one, so pressing the old one doesn't open quick add.
+    private func followSettings() {
+        let settings = settings
+        settingsObservation = Task { [weak self] in
+            let changes = Observations { (settings.quickAddShortcut, settings.isRecordingShortcut) }
+            for await (combo, isRecording) in changes {
+                guard let self else { return }
+                if isRecording {
+                    self.hotKey?.unregister()
+                } else {
+                    settings.isShortcutAvailable = self.hotKey?.register(combo) ?? false
+                }
+                self.statusItem.button?.toolTip = String(localized: "Quick add to JustClip (\(KeyName.display(combo)))")
+            }
+        }
+    }
 
     @objc func toggle() {
         popover.isShown ? close() : show()

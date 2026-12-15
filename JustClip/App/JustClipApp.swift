@@ -24,6 +24,12 @@ struct JustClipApp: App {
                     .keyboardShortcut("n")
             }
         }
+
+        #if os(macOS)
+        Settings {
+            MacSettingsView(settings: dependencies.settings)
+        }
+        #endif
     }
 }
 
