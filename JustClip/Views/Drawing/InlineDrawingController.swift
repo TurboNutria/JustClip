@@ -225,7 +225,8 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
     private func saveNow(_ id: UUID) {
         pendingSaves[id]?.cancel()
         pendingSaves[id] = nil
-        guard let block = blocks[id], var drawing = viewModel.drawing(id: id) else { return }
+        guard let block = blocks[id] else { return }
+        var drawing = viewModel.editableDrawing(id: id)
         let data = block.canvas.drawing.dataRepresentation()
         guard data != drawing.strokeData else { return }
         drawing.strokeData = data
@@ -235,7 +236,8 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
 
     private func saveHeight(_ height: CGFloat, for id: UUID) {
         saveNow(id)
-        guard var drawing = viewModel.drawing(id: id), drawing.height != Double(height) else { return }
+        var drawing = viewModel.editableDrawing(id: id)
+        guard drawing.height != Double(height) else { return }
         drawing.height = Double(height)
         drawing.modifiedAt = .now
         viewModel.save(drawing)

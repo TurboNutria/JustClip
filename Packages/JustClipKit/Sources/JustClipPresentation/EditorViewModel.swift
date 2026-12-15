@@ -104,6 +104,13 @@ public final class EditorViewModel {
         try? repository.drawing(id: id)
     }
 
+    /// The drawing to edit for a reference in this page. If its record is gone (a sync
+    /// conflict, or it was cleaned up while another device still had the line), a fresh
+    /// one with the same ID is returned, so new strokes are saved instead of dropped.
+    public func editableDrawing(id: UUID) -> Drawing {
+        drawing(id: id) ?? Drawing(id: id, pageID: page.id)
+    }
+
     public func save(_ drawing: Drawing) {
         perform { try repository.save(drawing) }
         drawingStamps[drawing.id] = drawing.modifiedAt

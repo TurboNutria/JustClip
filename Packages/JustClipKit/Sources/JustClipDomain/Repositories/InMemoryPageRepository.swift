@@ -44,6 +44,12 @@ public final class InMemoryPageRepository: PageRepository {
         notify()
     }
 
+    public func drawingSummaries() throws -> [DrawingSummary] {
+        storedDrawings.values
+            .filter { storedPages[$0.pageID] != nil }
+            .map { DrawingSummary(id: $0.id, pageID: $0.pageID, modifiedAt: $0.modifiedAt) }
+    }
+
     public func changes() -> AsyncStream<Void> {
         let (stream, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let token = UUID()
