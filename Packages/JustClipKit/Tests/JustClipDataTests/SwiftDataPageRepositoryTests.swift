@@ -46,6 +46,17 @@ struct SwiftDataPageRepositoryTests {
         #expect(try repository.drawing(id: drawing.id) == nil)
     }
 
+    @Test("Drawing summaries list each drawing with its page and date")
+    func summaries() throws {
+        let page = Page(body: "Sketches")
+        try repository.save(page)
+        let drawing = Drawing(pageID: page.id, strokeData: Data([9]), modifiedAt: Date(timeIntervalSince1970: 42))
+        try repository.save(drawing)
+
+        let summaries = try repository.drawingSummaries()
+        #expect(summaries == [DrawingSummary(id: drawing.id, pageID: page.id, modifiedAt: drawing.modifiedAt)])
+    }
+
     @Test("A drawing for an unknown page is rejected")
     func orphanDrawing() {
         let pageID = UUID()

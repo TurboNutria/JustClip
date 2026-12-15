@@ -64,6 +64,14 @@ public final class SwiftDataPageRepository: PageRepository {
         try context.save()
     }
 
+    public func drawingSummaries() throws -> [DrawingSummary] {
+        // Reading id, date and page doesn't load the stroke data, which lives outside the row.
+        try context.fetch(FetchDescriptor<DrawingRecord>()).compactMap { record in
+            guard let pageID = record.page?.id else { return nil }
+            return DrawingSummary(id: record.id, pageID: pageID, modifiedAt: record.modifiedAt)
+        }
+    }
+
     // MARK: Changes
 
     public func changes() -> AsyncStream<Void> {

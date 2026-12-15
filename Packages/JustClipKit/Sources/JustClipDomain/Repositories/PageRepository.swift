@@ -17,6 +17,9 @@ public protocol PageRepository: AnyObject {
     func drawing(id: UUID) throws -> Drawing?
     func save(_ drawing: Drawing) throws
     func deleteDrawing(id: UUID) throws
+    /// Every drawing whose page is known, without stroke data (cheap to list).
+    /// Drawings that arrived through iCloud before their page are left out.
+    func drawingSummaries() throws -> [DrawingSummary]
 
     /// Fires whenever stored data changes, locally or from another device via iCloud.
     func changes() -> AsyncStream<Void>

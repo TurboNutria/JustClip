@@ -67,6 +67,22 @@ struct EditorViewModelTests {
         #expect(viewModel.text == "Notes\n" + DrawingReference.markdown(for: drawing.id) + "\n")
     }
 
+    @Test("A reference whose drawing is missing can still be drawn into and saved")
+    func missingDrawingIsRecreated() throws {
+        let repository = InMemoryPageRepository()
+        let missing = UUID()
+        let viewModel = EditorViewModel(page: Page(body: "Lost\n" + DrawingReference.markdown(for: missing)), repository: repository)
+        viewModel.flush()
+
+        var drawing = viewModel.editableDrawing(id: missing)
+        #expect(drawing.id == missing)
+        #expect(drawing.pageID == viewModel.page.id)
+
+        drawing.strokeData = Data([1, 2])
+        viewModel.save(drawing)
+        #expect(try repository.drawing(id: missing)?.strokeData == Data([1, 2]))
+    }
+
     @Test("Drawing edits, local or synced, bump the drawing revision")
     func drawingRevision() throws {
         let repository = InMemoryPageRepository()

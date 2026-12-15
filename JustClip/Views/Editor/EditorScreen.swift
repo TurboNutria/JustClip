@@ -22,7 +22,7 @@ struct EditorScreen: View {
     var body: some View {
         MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus, editsDrawingsInline: editsDrawingsInline) { id in
             #if os(iOS)
-            editingDrawing = viewModel.drawing(id: id)
+            editingDrawing = viewModel.editableDrawing(id: id)
             #endif
         }
             .ignoresSafeArea(.container, edges: .bottom)

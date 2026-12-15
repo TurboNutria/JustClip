@@ -15,6 +15,22 @@ final class AppDependencies {
         container = Self.makeContainer()
         repository = SwiftDataPageRepository(container: container)
         pageList = PageListViewModel(repository: repository)
+        cleanUpDrawings()
+    }
+
+    /// Removes drawings no page refers to any more (see `DrawingCleanup` for the rules).
+    /// Runs once per launch, after the first frame.
+    private func cleanUpDrawings() {
+        let repository = repository
+        Task { @MainActor in
+            let log = Logger(subsystem: "dev.aurasilos.JustClip", category: "Store")
+            do {
+                let removed = try DrawingCleanup.run(using: repository)
+                if removed > 0 { log.info("Removed \(removed) unused drawing(s)") }
+            } catch {
+                log.error("Drawing cleanup failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     /// iCloud first. If the store can't open (e.g. a bad migration during development),
