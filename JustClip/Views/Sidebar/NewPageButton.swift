@@ -1,33 +1,26 @@
 import SwiftUI
 
-/// The big round + under the last page, in the colour the new page will get.
 struct NewPageButton: View {
-    var tint: Color = .accentColor
+    @Environment(\.notebook) private var notebook
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "plus")
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 52, height: 52)
-                .background(
-                    LinearGradient(
-                        colors: [tint, tint.mix(with: .black, by: 0.15)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    in: .circle
-                )
-                .shadow(color: tint.opacity(0.35), radius: 10, y: 5)
+            Label("New Page", systemImage: "plus")
+                .labelStyle(.iconOnly)
+                .font(.title2.weight(.bold))
+                .foregroundStyle(notebook.paper)
+                .frame(width: 56, height: 56)
+                .background(notebook.ink, in: .circle)
+                .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel("New Page")
+        .shadow(color: .black.opacity(0.16), radius: 5, y: 3)
+        .help("New Page")
     }
 }
 
 #Preview {
-    NewPageButton(tint: .orange) {}
+    NewPageButton {}
         .padding()
 }

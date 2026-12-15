@@ -3,13 +3,17 @@ import JustClipPresentation
 import SwiftUI
 
 struct PageSidebar: View {
+    @Environment(\.notebook) private var notebook
+    @State private var showsSettings = false
     @Bindable var viewModel: PageListViewModel
+    let usesSidebar: Bool
 
     var body: some View {
         List(selection: $viewModel.selection) {
             ForEach(viewModel.pages) { page in
-                PageRow(page: page, isSelected: viewModel.selection == page.id) { viewModel.drawing(id: $0) }
+                PageRow(page: page) { viewModel.drawing(id: $0) }
                     .tag(page.id)
+                    .listRowBackground(Color.clear)
                     // Selection highlights in the page's own colour, not the app blue.
                     .listItemTint(page.displayColor.color)
             }
@@ -19,14 +23,35 @@ struct PageSidebar: View {
             .onMove { source, destination in
                 viewModel.move(fromOffsets: source, toOffset: destination)
             }
-
-            // The big + always sits right under the last page.
-            NewPageButton(tint: viewModel.nextColor.color) { viewModel.createPage() }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .selectionDisabled()
+        }
+        .scrollContentBackground(.hidden)
+        .background((usesSidebar ? notebook.sidebarBackground : notebook.background).ignoresSafeArea())
+        #if os(iOS)
+        .sheet(isPresented: $showsSettings) {
+            NavigationStack {
+                Form { ThemePicker() }
+                    .navigationTitle("Settings")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsSettings = false }
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Settings", systemImage: "gearshape") { showsSettings = true }
+            }
+        }
+        #endif
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            NewPageButton {
+                viewModel.createPage()
+            }
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
         }
         .contextMenu(forSelectionType: Page.ID.self) { ids in
             if ids.count == 1, let id = ids.first, let page = viewModel.page(id: id) {
@@ -48,7 +73,8 @@ struct PageSidebar: View {
         }
         .navigationTitle("JustClip")
         #if os(iOS)
-        .listRowSpacing(4)
+        .listStyle(.plain)
+        .listRowSpacing(0)
         .navigationSubtitle(pageCount)
         #endif
         #if os(macOS)

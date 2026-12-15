@@ -98,8 +98,10 @@ struct MarkdownStyler {
         return style
     }
 
-    static var baseAttributes: [NSAttributedString.Key: Any] {
-        [.font: bodyFont, .foregroundColor: PlatformColor.label, .paragraphStyle: baseParagraphStyle]
+    var ink: PlatformColor = .label
+
+    var baseAttributes: [NSAttributedString.Key: Any] {
+        [.font: Self.bodyFont, .foregroundColor: ink, .paragraphStyle: Self.baseParagraphStyle]
     }
 
     /// Restyles every paragraph touched by `range`.
@@ -109,7 +111,7 @@ struct MarkdownStyler {
         let paragraphs = ns.paragraphRange(for: clamped)
         guard paragraphs.length > 0 else { return }
 
-        storage.setAttributes(Self.baseAttributes, range: paragraphs)
+        storage.setAttributes(baseAttributes, range: paragraphs)
 
         for token in MarkdownParser.parse(storage.string, in: paragraphs) {
             let content = NSRange(token.content)
@@ -132,7 +134,7 @@ struct MarkdownStyler {
                     storage.addAttribute(.link, value: url, range: content)
                 }
             case .quote:
-                storage.addAttribute(.foregroundColor, value: PlatformColor.secondaryLabel, range: content)
+                storage.addAttribute(.foregroundColor, value: ink.withAlphaComponent(0.7), range: content)
                 decorate(token, as: .quote, indent: Self.quoteIndent, in: storage)
             case .bullet:
                 decorate(token, as: .bullet, indent: Self.listIndent(for: token, in: ns), in: storage)
@@ -140,7 +142,7 @@ struct MarkdownStyler {
                 if isChecked {
                     storage.addAttributes([
                         .strikethroughStyle: NSUnderlineStyle.single.rawValue,
-                        .foregroundColor: PlatformColor.secondaryLabel,
+                        .foregroundColor: ink.withAlphaComponent(0.7),
                     ], range: content)
                 }
                 decorate(token, as: .checkbox(isChecked: isChecked), indent: Self.listIndent(for: token, in: ns), in: storage)

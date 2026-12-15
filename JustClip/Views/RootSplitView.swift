@@ -4,20 +4,33 @@ import SwiftUI
 
 /// Sidebar of pages + editor. On iPhone the split view collapses into a push stack by itself.
 struct RootSplitView: View {
+    @AppStorage("notebookTheme") private var theme = NotebookTheme.automatic
+    @Environment(\.colorScheme) private var scheme
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    private var usesSidebar: Bool { horizontalSizeClass == .regular }
+    #else
+    private let usesSidebar = true
+    #endif
+
     @Bindable var pageList: PageListViewModel
     let repository: any PageRepository
 
     var body: some View {
+        let palette = theme.palette(for: scheme)
         NavigationSplitView {
-            PageSidebar(viewModel: pageList)
+            PageSidebar(viewModel: pageList, usesSidebar: usesSidebar)
         } detail: {
             if let id = pageList.selection, let page = pageList.page(id: id) {
                 EditorScreen(page: page, repository: repository, autoFocus: page.isBlank)
                     .id(id)
             } else {
                 ContentUnavailableView("No Page Selected", systemImage: "doc.text")
+                    .background(palette.background.ignoresSafeArea())
             }
         }
+        .environment(\.notebook, palette)
+        .preferredColorScheme(theme.scheme)
         .task {
             pageList.launch()
             await pageList.observeChanges()

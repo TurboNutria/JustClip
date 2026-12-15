@@ -14,6 +14,7 @@ struct MacSettingsView: View {
 
     var body: some View {
         Form {
+            ThemePicker()
             Section {
                 LabeledContent("Quick add") {
                     HStack {
