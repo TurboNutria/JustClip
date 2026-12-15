@@ -9,10 +9,14 @@ public final class EditorViewModel {
     /// Where the editor's cursor/selection is, in UTF-16 units. The text view keeps it updated.
     public var selection = NSRange(location: 0, length: 0)
     public private(set) var errorMessage: String?
+    /// Goes up whenever a drawing in this page changes (here or on another device),
+    /// so the editor knows to re-render drawing images.
+    public private(set) var drawingRevision = 0
 
     private let repository: any PageRepository
     private let saveDelay: Duration
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    @ObservationIgnored private var drawingStamps: [UUID: Date] = [:]
 
     public init(page: Page, repository: any PageRepository, saveDelay: Duration = .milliseconds(400)) {
         self.page = page
@@ -76,6 +80,8 @@ public final class EditorViewModel {
 
     public func save(_ drawing: Drawing) {
         perform { try repository.save(drawing) }
+        drawingStamps[drawing.id] = drawing.modifiedAt
+        drawingRevision += 1
     }
 
     // MARK: Saving
@@ -91,10 +97,23 @@ public final class EditorViewModel {
 
     /// Picks up edits from another device, unless there are local edits waiting to save.
     public func refreshFromStore() {
-        guard pendingSave == nil,
-              let stored = try? repository.page(id: page.id),
-              stored.modifiedAt > page.modifiedAt else { return }
-        page = stored
+        if pendingSave == nil,
+           let stored = try? repository.page(id: page.id),
+           stored.modifiedAt > page.modifiedAt {
+            page = stored
+        }
+        refreshDrawingStamps()
+    }
+
+    private func refreshDrawingStamps() {
+        var stamps: [UUID: Date] = [:]
+        for id in DrawingReference.drawingIDs(in: page.body) {
+            stamps[id] = (try? repository.drawing(id: id))?.modifiedAt
+        }
+        if stamps != drawingStamps {
+            drawingStamps = stamps
+            drawingRevision += 1
+        }
     }
 
     private func scheduleSave() {
