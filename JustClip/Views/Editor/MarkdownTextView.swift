@@ -79,6 +79,7 @@ struct MarkdownTextView: UIViewRepresentable {
                 startsDrawingsInBlankSpace: editsDrawingsInline
             )
             textView.onSizeChange = { [weak self] in self?.scheduleDrawingLayout() }
+            textView.accessibilityActionsProvider = { [weak self] in self?.accessibilityActions() ?? [] }
             scheduleDrawingLayout()
 
             let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap(_:)))
@@ -235,13 +236,31 @@ struct MarkdownTextView: UIViewRepresentable {
             case .checkbox(let location):
                 viewModel.toggleCheckbox(at: location)
             case .drawing(let id):
-                if editsDrawingsInline {
-                    viewModel.activeDrawingID = id
-                } else {
-                    onOpenDrawing(id)
-                }
+                openDrawing(id)
             case nil:
                 break
+            }
+        }
+
+        private func accessibilityActions() -> [UIAccessibilityCustomAction] {
+            guard let textView else { return [] }
+            return EditorAccessibilityAction.actions(
+                for: textView.text,
+                toggleCheckbox: { [weak self] location in self?.viewModel.toggleCheckbox(at: location) },
+                openDrawing: { [weak self] id in self?.openDrawing(id) }
+            ).map { action in
+                UIAccessibilityCustomAction(name: action.name) { _ in
+                    action.perform()
+                    return true
+                }
+            }
+        }
+
+        private func openDrawing(_ id: UUID) {
+            if editsDrawingsInline {
+                viewModel.activeDrawingID = id
+            } else {
+                onOpenDrawing(id)
             }
         }
 
@@ -266,6 +285,19 @@ struct MarkdownTextView: UIViewRepresentable {
 /// (right after creation) silently fails because it isn't in a window yet.
 final class MarkdownUITextView: UITextView {
     var focusWhenShown = false
+    var accessibilityActionsProvider: () -> [UIAccessibilityCustomAction] = { [] }
+
+    /// What VoiceOver reads: the page as it looks, not the markdown underneath.
+    override var accessibilityValue: String? {
+        get { MarkdownSpeech.spokenText(of: text, labels: .app) }
+        set {}
+    }
+
+    /// "Check eggs", "Edit Drawing"… (see `EditorAccessibilityAction`).
+    override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
+        get { accessibilityActionsProvider() }
+        set {}
+    }
     /// Called when the view's size changes (rotation, split view), so drawings can follow.
     var onSizeChange: () -> Void = {}
     private var lastSize: CGSize = .zero
@@ -357,6 +389,20 @@ struct MarkdownTextView: NSViewRepresentable {
             textView.string = viewModel.text
             drawingRevision = viewModel.drawingRevision
             textView.clickHandler = { [weak self] point in self?.handleClick(at: point) ?? false }
+            textView.accessibilityActionsProvider = { [weak self, weak textView] in
+                guard let self, let textView else { return [] }
+                // Drawings aren't editable on the Mac, so only checklist actions.
+                return EditorAccessibilityAction.actions(
+                    for: textView.string,
+                    toggleCheckbox: { [weak self] location in self?.viewModel.toggleCheckbox(at: location) },
+                    openDrawing: nil
+                ).map { action in
+                    NSAccessibilityCustomAction(name: action.name) {
+                        action.perform()
+                        return true
+                    }
+                }
+            }
         }
 
         func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int) {
@@ -471,6 +517,22 @@ struct MarkdownTextView: NSViewRepresentable {
 final class MarkdownNSTextView: NSTextView {
     /// Gets the click in text-container coordinates; returns true if it handled it.
     var clickHandler: ((CGPoint) -> Bool)?
+    var accessibilityActionsProvider: () -> [NSAccessibilityCustomAction] = { [] }
+
+    /// What VoiceOver reads: the page as it looks, not the markdown underneath.
+    override func accessibilityValue() -> String? {
+        MarkdownSpeech.spokenText(of: string, labels: .app)
+    }
+
+    /// Lines and words VoiceOver reads while moving through the text, without markup.
+    override func accessibilityString(for range: NSRange) -> String? {
+        guard let raw = super.accessibilityString(for: range) else { return nil }
+        return MarkdownSpeech.spokenText(of: raw, labels: .app)
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        accessibilityActionsProvider()
+    }
     var focusWhenShown = false
 
     override func viewDidMoveToWindow() {
