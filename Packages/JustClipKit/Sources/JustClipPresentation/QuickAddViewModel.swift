@@ -65,7 +65,15 @@ public final class QuickAddViewModel {
 
     private func commit(_ page: Page) -> Bool {
         do {
+            var page = page
             try repository.save(page)
+            // A pasted drawing line gets its own copy in this page (same rule as the
+            // editor). The page is saved first because a drawing must belong to a stored page.
+            let adoption = try DrawingCopies.copyBorrowedDrawings(in: page.body, pageID: page.id, repository: repository)
+            if adoption.body != page.body {
+                page.body = adoption.body
+                try repository.save(page)
+            }
             targetPageID = page.id
             text = ""
             confirmation = "Added to \(page.title)"
