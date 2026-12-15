@@ -41,7 +41,14 @@ public final class PageListViewModel {
 
     public func reload() {
         do {
-            let stored = try repository.pages()
+            var stored = try repository.pages()
+            // Pages from before colours (or made by quick add, sharing or another device)
+            // get one now, so neighbours differ and the colour stays put.
+            let coloured = PageColor.filled(stored)
+            if !coloured.isEmpty {
+                for page in coloured { try repository.save(page) }
+                stored = try repository.pages()
+            }
             if let draft, stored.contains(where: { $0.id == draft.id }) {
                 self.draft = nil
             }
@@ -62,12 +69,37 @@ public final class PageListViewModel {
             selection = draft.id
             return draft.id
         }
-        let lastKey = pages.last?.sortKey
-        let page = Page(sortKey: PageOrdering.key(after: lastKey))
+        let page = Page(sortKey: PageOrdering.key(after: pages.last?.sortKey), color: nextColor)
         draft = page
         pages.append(page)
         selection = page.id
         return page.id
+    }
+
+    /// The colour the + button shows: the one the next new page will get.
+    public var nextColor: PageColor {
+        if let draft { return draft.displayColor }
+        return pages.last?.displayColor.next() ?? .orange
+    }
+
+    /// Picks a page's colour.
+    public func setColor(_ color: PageColor, for id: Page.ID) {
+        if var draft, draft.id == id {
+            draft.color = color
+            self.draft = draft
+            pages = pages.map { $0.id == id ? draft : $0 }
+            return
+        }
+        guard var page = pages.first(where: { $0.id == id }) else { return }
+        page.color = color
+        // A colour change isn't an edit, so it doesn't bump modifiedAt.
+        perform { try repository.save(page) }
+        reload()
+    }
+
+    /// For drawing thumbnails in the list.
+    public func drawing(id: UUID) -> Drawing? {
+        try? repository.drawing(id: id)
     }
 
     public func page(id: Page.ID) -> Page? {

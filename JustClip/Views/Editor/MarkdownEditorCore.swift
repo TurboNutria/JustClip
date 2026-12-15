@@ -22,6 +22,12 @@ final class MarkdownEditorCore: NSObject {
     let drawingImages: DrawingImageProvider
     private var styler: MarkdownStyler
 
+    /// The page's colour. Setting it doesn't restyle; call `restyleAll` afterwards.
+    var accentColor: PlatformColor {
+        get { styler.accentColor }
+        set { styler.accentColor = newValue }
+    }
+
     init(drawingImages: DrawingImageProvider) {
         self.drawingImages = drawingImages
         styler = MarkdownStyler(drawingImages: drawingImages)

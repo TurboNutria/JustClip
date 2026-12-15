@@ -6,6 +6,8 @@ public struct Page: Identifiable, Hashable, Sendable {
     public var body: String
     /// Position in the sidebar. See ``PageOrdering``.
     public var sortKey: Double
+    /// The colour picked for the page, or nil for automatic (see `PageColor`).
+    public var color: PageColor?
     public let createdAt: Date
     public var modifiedAt: Date
 
@@ -13,12 +15,14 @@ public struct Page: Identifiable, Hashable, Sendable {
         id: UUID = UUID(),
         body: String = "",
         sortKey: Double = 0,
+        color: PageColor? = nil,
         createdAt: Date = .now,
         modifiedAt: Date = .now
     ) {
         self.id = id
         self.body = body
         self.sortKey = sortKey
+        self.color = color
         self.createdAt = createdAt
         self.modifiedAt = modifiedAt
     }

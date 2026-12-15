@@ -31,6 +31,7 @@ struct EditorScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { toolbar }
+            .tint(viewModel.page.displayColor.color)
             .onDisappear { viewModel.flush() }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { viewModel.flush() }

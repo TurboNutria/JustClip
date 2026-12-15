@@ -86,6 +86,8 @@ struct MarkdownStyler {
     static let quoteIndent: CGFloat = 18
 
     var drawingImages: DrawingImageProvider?
+    /// The page's colour, used for checked boxes.
+    var accentColor: PlatformColor = .systemBlue
 
     static var bodyFont: PlatformFont { .systemFont(ofSize: bodySize) }
 
@@ -156,7 +158,7 @@ struct MarkdownStyler {
         let paragraph = (storage.string as NSString).paragraphRange(for: NSRange(marker))
         var glyph: PlatformImage?
         if case .checkbox(let isChecked) = kind {
-            glyph = Self.checkboxGlyph(isChecked: isChecked)
+            glyph = Self.checkboxGlyph(isChecked: isChecked, accent: accentColor)
         }
         let decoration = BlockDecoration(kind: kind, markerLength: marker.count, glyph: glyph)
         let style = Self.paragraphStyle {
@@ -238,15 +240,15 @@ struct MarkdownStyler {
         }
     }
 
-    private static func checkboxGlyph(isChecked: Bool) -> PlatformImage? {
+    private static func checkboxGlyph(isChecked: Bool, accent: PlatformColor) -> PlatformImage? {
         let name = isChecked ? "checkmark.circle.fill" : "circle"
         #if os(iOS)
         let configuration = UIImage.SymbolConfiguration(pointSize: bodySize, weight: .regular)
-        let color: UIColor = isChecked ? .tintColor : .tertiaryLabel
+        let color: UIColor = isChecked ? accent : .tertiaryLabel
         return UIImage(systemName: name, withConfiguration: configuration)?
             .withTintColor(color, renderingMode: .alwaysOriginal)
         #else
-        let color: NSColor = isChecked ? .controlAccentColor : .tertiaryLabelColor
+        let color: NSColor = isChecked ? accent : .tertiaryLabelColor
         let configuration = NSImage.SymbolConfiguration(pointSize: bodySize, weight: .regular)
             .applying(.init(paletteColors: [color]))
         return NSImage(systemSymbolName: name, accessibilityDescription: isChecked ? "Checked" : "Unchecked")?

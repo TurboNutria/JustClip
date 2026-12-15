@@ -27,6 +27,13 @@ struct SwiftDataPageRepositoryTests {
         #expect(pages.first?.body == "One, edited")
     }
 
+    @Test("A page's colour is stored, and nil stays automatic")
+    func colour() throws {
+        try repository.save(Page(body: "Coloured", sortKey: 1, color: .red))
+        try repository.save(Page(body: "Automatic", sortKey: 2))
+        #expect(try repository.pages().map(\.color) == [.red, nil])
+    }
+
     @Test("Pages come back sorted by sort key")
     func sorted() throws {
         try repository.save(Page(body: "B", sortKey: 2048))

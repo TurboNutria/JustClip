@@ -42,7 +42,8 @@ struct MarkdownTextView: UIViewRepresentable {
             change: viewModel.lastTextChange,
             selection: viewModel.selection,
             drawingRevision: viewModel.drawingRevision,
-            activeDrawingID: viewModel.activeDrawingID
+            activeDrawingID: viewModel.activeDrawingID,
+            accent: viewModel.page.displayColor.platformColor
         )
     }
 
@@ -89,8 +90,14 @@ struct MarkdownTextView: UIViewRepresentable {
 
         /// Applies ViewModel changes as the smallest possible edit, so nothing jumps.
         /// Commands go on the undo stack; see `TextChange` for the rest.
-        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?) {
+        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?, accent: UIColor) {
             guard let textView else { return }
+            if accent != core.accentColor {
+                // The page's colour: cursor, selection and links, then checked boxes.
+                core.accentColor = accent
+                textView.tintColor = accent
+                core.restyleAll(textView.textStorage)
+            }
             if let edit = TextDiff.minimalEdit(from: textView.text, to: text) {
                 isAdjusting = true
                 switch change {
@@ -362,7 +369,8 @@ struct MarkdownTextView: NSViewRepresentable {
             text: viewModel.text,
             change: viewModel.lastTextChange,
             selection: viewModel.selection,
-            drawingRevision: viewModel.drawingRevision
+            drawingRevision: viewModel.drawingRevision,
+            accent: viewModel.page.displayColor.platformColor
         )
     }
 
@@ -405,8 +413,14 @@ struct MarkdownTextView: NSViewRepresentable {
             }
         }
 
-        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int) {
+        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, accent: NSColor) {
             guard let textView, let storage = textView.textStorage else { return }
+            if accent != core.accentColor {
+                core.accentColor = accent
+                textView.insertionPointColor = accent
+                textView.linkTextAttributes = [.foregroundColor: accent, .cursor: NSCursor.pointingHand]
+                core.restyleAll(storage)
+            }
             if let edit = TextDiff.minimalEdit(from: textView.string, to: text) {
                 isAdjusting = true
                 switch change {

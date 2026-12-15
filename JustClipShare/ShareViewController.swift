@@ -1,6 +1,7 @@
 import JustClipData
 import JustClipDomain
 import JustClipPresentation
+import LinkPresentation
 import SwiftUI
 import UIKit
 
@@ -81,7 +82,19 @@ final class ShareViewController: UIViewController {
         }
         // A file URL isn't a web link; keep only web addresses.
         if let scheme = url?.scheme, !["http", "https"].contains(scheme) { url = nil }
+        // Some apps share a bare link (no title, no text): ask the page for its title,
+        // so the clip reads "[Product name](…)" instead of a raw URL.
+        if let url, (title ?? "").isEmpty, (text ?? "").isEmpty {
+            title = await Self.fetchTitle(for: url)
+        }
         return SharedContent.clipText(text: text, url: url, title: title)
+    }
+
+    /// The web page's title, or nil if it can't be fetched within a few seconds.
+    private static func fetchTitle(for url: URL) async -> String? {
+        let provider = LPMetadataProvider()
+        provider.timeout = 3
+        return try? await provider.startFetchingMetadata(for: url).title
     }
 
     /// One typed object from a provider, or nil. (The untyped `loadItem` API hangs in

@@ -6,16 +6,25 @@ import JustClipDomain
 extension PageRecord {
     convenience init(_ page: Page) {
         self.init(id: page.id, body: page.body, sortKey: page.sortKey, createdAt: page.createdAt, modifiedAt: page.modifiedAt)
+        colorName = page.color?.rawValue
     }
 
     func update(from page: Page) {
         if body != page.body { body = page.body }
         if sortKey != page.sortKey { sortKey = page.sortKey }
+        if colorName != page.color?.rawValue { colorName = page.color?.rawValue }
         if modifiedAt != page.modifiedAt { modifiedAt = page.modifiedAt }
     }
 
     var domain: Page {
-        Page(id: id, body: body, sortKey: sortKey, createdAt: createdAt, modifiedAt: modifiedAt)
+        Page(
+            id: id,
+            body: body,
+            sortKey: sortKey,
+            color: colorName.flatMap(PageColor.init(rawValue:)),
+            createdAt: createdAt,
+            modifiedAt: modifiedAt
+        )
     }
 }
 
