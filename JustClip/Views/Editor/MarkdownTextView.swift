@@ -39,6 +39,7 @@ struct MarkdownTextView: UIViewRepresentable {
         // ViewModel changes them (toolbar commands, iCloud updates, drawing saves).
         context.coordinator.sync(
             text: viewModel.text,
+            change: viewModel.lastTextChange,
             selection: viewModel.selection,
             drawingRevision: viewModel.drawingRevision,
             activeDrawingID: viewModel.activeDrawingID
@@ -86,11 +87,23 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         /// Applies ViewModel changes as the smallest possible edit, so nothing jumps.
-        func sync(text: String, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?) {
+        /// Commands go on the undo stack; see `TextChange` for the rest.
+        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?) {
             guard let textView else { return }
             if let edit = TextDiff.minimalEdit(from: textView.text, to: text) {
                 isAdjusting = true
-                textView.textStorage.replaceCharacters(in: edit.range, with: edit.replacement)
+                switch change {
+                case .command(let command):
+                    replaceUndoably(edit.range, with: edit.replacement, actionName: command.undoActionName, in: textView)
+                case .typing:
+                    // A same-length fix-up of what was just typed (a pasted drawing's new
+                    // ID). Existing undo entries still line up, so it doesn't get its own.
+                    textView.textStorage.replaceCharacters(in: edit.range, with: edit.replacement)
+                case .external:
+                    textView.textStorage.replaceCharacters(in: edit.range, with: edit.replacement)
+                    // The history describes text that's no longer there; undoing it would garble the page.
+                    textView.undoManager?.removeAllActions()
+                }
                 textView.selectedRange = clamped(selection, in: textView)
                 previousSelection = textView.selectedRange
                 isAdjusting = false
@@ -126,7 +139,8 @@ struct MarkdownTextView: UIViewRepresentable {
         // MARK: UITextViewDelegate
 
         func textViewDidChange(_ textView: UITextView) {
-            viewModel.text = textView.text
+            guard !isAdjusting else { return }
+            viewModel.editorDidChangeText(textView.text)
             scheduleDrawingLayout()
         }
 
@@ -182,8 +196,24 @@ struct MarkdownTextView: UIViewRepresentable {
             textView.selectedRange = clamped(edit.selection, in: textView)
             isAdjusting = false
             previousSelection = textView.selectedRange
-            viewModel.text = textView.text
+            viewModel.editorDidChangeText(textView.text)
             viewModel.selection = textView.selectedRange
+        }
+
+        /// Replaces text through UITextInput, which puts it on the text view's undo stack,
+        /// as its own step with a name ("Undo Bold").
+        private func replaceUndoably(_ range: NSRange, with replacement: String, actionName: String, in textView: UITextView) {
+            guard let start = textView.position(from: textView.beginningOfDocument, offset: range.location),
+                  let end = textView.position(from: start, offset: range.length),
+                  let textRange = textView.textRange(from: start, to: end) else {
+                textView.textStorage.replaceCharacters(in: range, with: replacement)
+                return
+            }
+            let undoManager = textView.undoManager
+            undoManager?.beginUndoGrouping()
+            textView.replace(textRange, withText: replacement)
+            undoManager?.endUndoGrouping()
+            undoManager?.setActionName(actionName)
         }
 
         // MARK: Taps on checkboxes and drawings
@@ -298,6 +328,7 @@ struct MarkdownTextView: NSViewRepresentable {
         context.coordinator.onOpenDrawing = onOpenDrawing
         context.coordinator.sync(
             text: viewModel.text,
+            change: viewModel.lastTextChange,
             selection: viewModel.selection,
             drawingRevision: viewModel.drawingRevision
         )
@@ -328,11 +359,26 @@ struct MarkdownTextView: NSViewRepresentable {
             textView.clickHandler = { [weak self] point in self?.handleClick(at: point) ?? false }
         }
 
-        func sync(text: String, selection: NSRange, drawingRevision revision: Int) {
+        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int) {
             guard let textView, let storage = textView.textStorage else { return }
             if let edit = TextDiff.minimalEdit(from: textView.string, to: text) {
                 isAdjusting = true
-                storage.replaceCharacters(in: edit.range, with: edit.replacement)
+                switch change {
+                case .command(let command):
+                    // Start a fresh undo step instead of merging into the typing before it.
+                    textView.breakUndoCoalescing()
+                    // shouldChangeText registers the undo; didChangeText closes the edit.
+                    if textView.shouldChangeText(in: edit.range, replacementString: edit.replacement) {
+                        storage.replaceCharacters(in: edit.range, with: edit.replacement)
+                        textView.didChangeText()
+                    }
+                    textView.undoManager?.setActionName(command.undoActionName)
+                case .typing:
+                    storage.replaceCharacters(in: edit.range, with: edit.replacement)
+                case .external:
+                    storage.replaceCharacters(in: edit.range, with: edit.replacement)
+                    textView.undoManager?.removeAllActions()
+                }
                 textView.setSelectedRange(clamped(selection, in: textView))
                 isAdjusting = false
             } else if textView.selectedRange() != selection {
@@ -350,8 +396,8 @@ struct MarkdownTextView: NSViewRepresentable {
         // MARK: NSTextViewDelegate
 
         func textDidChange(_ notification: Notification) {
-            guard let textView = notification.object as? NSTextView else { return }
-            viewModel.text = textView.string
+            guard !isAdjusting, let textView = notification.object as? NSTextView else { return }
+            viewModel.editorDidChangeText(textView.string)
         }
 
         func textView(_ textView: NSTextView, willChangeSelectionFromCharacterRange old: NSRange, toCharacterRange new: NSRange) -> NSRange {
@@ -393,6 +439,7 @@ struct MarkdownTextView: NSViewRepresentable {
             textView.insertText(edit.replacement, replacementRange: edit.range)
             textView.setSelectedRange(clamped(edit.selection, in: textView))
             isAdjusting = false
+            viewModel.editorDidChangeText(textView.string)
             viewModel.selection = textView.selectedRange()
         }
 

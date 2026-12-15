@@ -141,6 +141,36 @@ struct EditorViewModelTests {
         #expect(DrawingReference.drawingIDs(in: viewModel.text) == [drawing.id])
     }
 
+    @Test("Commands, typing and synced edits are told apart, for undo")
+    func textChangeKinds() throws {
+        let repository = InMemoryPageRepository()
+        let viewModel = EditorViewModel(page: Page(body: "Title"), repository: repository)
+
+        viewModel.editorDidChangeText("Title!")
+        #expect(viewModel.lastTextChange == .typing)
+
+        viewModel.selection = NSRange(location: 0, length: 0)
+        viewModel.apply(.heading)
+        #expect(viewModel.lastTextChange == .command(.format(.heading)))
+
+        viewModel.editorDidChangeText(viewModel.text + "\n- [ ] eggs")
+        viewModel.toggleCheckbox(at: (viewModel.text as NSString).length - 1)
+        #expect(viewModel.lastTextChange == .command(.toggleCheckbox))
+
+        viewModel.insertDrawing()
+        #expect(viewModel.lastTextChange == .command(.insertDrawing))
+
+        // Another device edits the page later.
+        viewModel.flush()
+        var remote = try #require(try repository.page(id: viewModel.page.id))
+        remote.body = "Changed elsewhere"
+        remote.modifiedAt = .now.addingTimeInterval(60)
+        try repository.save(remote)
+        viewModel.refreshFromStore()
+        #expect(viewModel.lastTextChange == .external)
+        #expect(viewModel.text == "Changed elsewhere")
+    }
+
     @Test("Drawing edits, local or synced, bump the drawing revision")
     func drawingRevision() throws {
         let repository = InMemoryPageRepository()

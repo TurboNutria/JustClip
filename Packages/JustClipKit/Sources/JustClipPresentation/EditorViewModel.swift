@@ -2,6 +2,26 @@ import Foundation
 import JustClipDomain
 import Observation
 
+/// An edit the user can undo as one step.
+public enum EditCommand: Equatable, Sendable {
+    case format(FormatCommand)
+    case toggleCheckbox
+    case insertDrawing
+}
+
+/// Where the latest change to ``EditorViewModel/text`` came from, so the editor knows
+/// whether it belongs on its undo stack.
+public enum TextChange: Equatable, Sendable {
+    /// Typed in the editor, which already has it on its undo stack. A follow-up fix
+    /// (a pasted drawing line getting its own copy) is applied without a new undo step.
+    case typing
+    /// A command such as a toolbar button: one undoable step.
+    case command(EditCommand)
+    /// Came from somewhere else (another device). The editor's undo history no longer
+    /// matches the text, so it's cleared.
+    case external
+}
+
 /// Drives the editor for one page: text, autosave, formatting and drawings.
 @Observable
 public final class EditorViewModel {
@@ -15,6 +35,8 @@ public final class EditorViewModel {
     /// The drawing being edited inline (outlined, with the tool picker up). Nil when
     /// the user is writing text. On iPhone drawings are edited in a sheet instead.
     public var activeDrawingID: UUID?
+    /// See ``TextChange``.
+    public private(set) var lastTextChange: TextChange = .typing
 
     private let repository: any PageRepository
     private let saveDelay: Duration
@@ -79,18 +101,26 @@ public final class EditorViewModel {
         drawingRevision += 1
     }
 
+    /// The editor reports its own edits (typing, paste, undo) here.
+    public func editorDidChangeText(_ newText: String) {
+        lastTextChange = .typing
+        text = newText
+    }
+
     public var title: String { page.title }
     public var hasUnsavedChanges: Bool { pendingSave != nil }
 
     // MARK: Formatting
 
     public func apply(_ command: FormatCommand) {
+        lastTextChange = .command(.format(command))
         let result = MarkdownFormatter.apply(command, to: text, selection: selection)
         text = result.text
         selection = result.selection
     }
 
     public func toggleCheckbox(at location: Int) {
+        lastTextChange = .command(.toggleCheckbox)
         text = MarkdownFormatter.toggleCheckbox(in: text, at: location)
     }
 
@@ -99,6 +129,7 @@ public final class EditorViewModel {
     /// Adds an empty drawing on its own line at the cursor and returns it.
     @discardableResult
     public func insertDrawing() -> Drawing? {
+        lastTextChange = .command(.insertDrawing)
         let drawing = Drawing(pageID: page.id)
         let ns = text as NSString
         let location = min(selection.location, ns.length)
@@ -122,6 +153,7 @@ public final class EditorViewModel {
     /// Used when the Pencil starts drawing in the empty space below the text.
     @discardableResult
     public func appendDrawing(strokeData: Data, height: Double) -> Drawing? {
+        lastTextChange = .command(.insertDrawing)
         let drawing = Drawing(pageID: page.id, strokeData: strokeData, height: height)
         var body = text
         if !body.isEmpty, !body.hasSuffix("\n") { body += "\n" }
@@ -174,6 +206,7 @@ public final class EditorViewModel {
         if pendingSave == nil,
            let stored = try? repository.page(id: page.id),
            stored.modifiedAt > page.modifiedAt {
+            lastTextChange = .external
             page = stored
         }
         refreshDrawingStamps()
