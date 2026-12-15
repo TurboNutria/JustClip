@@ -13,6 +13,7 @@ import SwiftUI
 import UIKit
 
 struct MarkdownTextView: UIViewRepresentable {
+    @Environment(\.notebook) private var notebook
     let viewModel: EditorViewModel
     var autoFocus = false
     /// iPad: drawings are live canvases edited in place. iPhone: tapping one calls `onOpenDrawing`.
@@ -26,8 +27,8 @@ struct MarkdownTextView: UIViewRepresentable {
         textView.backgroundColor = .clear
         textView.alwaysBounceVertical = true
         textView.keyboardDismissMode = .interactive
-        textView.textContainerInset = UIEdgeInsets(top: 16, left: 12, bottom: 32, right: 12)
-        textView.typingAttributes = MarkdownStyler.baseAttributes
+        textView.textContainerInset = UIEdgeInsets(top: 8, left: 16, bottom: 32, right: 16)
+        textView.typingAttributes = context.coordinator.core.typingAttributes
         context.coordinator.configure(textView)
         textView.focusWhenShown = autoFocus
         return textView
@@ -43,7 +44,7 @@ struct MarkdownTextView: UIViewRepresentable {
             selection: viewModel.selection,
             drawingRevision: viewModel.drawingRevision,
             activeDrawingID: viewModel.activeDrawingID,
-            accent: viewModel.page.displayColor.platformColor
+            ink: PlatformColor(notebook.ink), accent: viewModel.page.displayColor.platformColor
         )
     }
 
@@ -90,9 +91,10 @@ struct MarkdownTextView: UIViewRepresentable {
 
         /// Applies ViewModel changes as the smallest possible edit, so nothing jumps.
         /// Commands go on the undo stack; see `TextChange` for the rest.
-        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?, accent: UIColor) {
+        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?, ink: UIColor, accent: UIColor) {
             guard let textView else { return }
-            if accent != core.accentColor {
+            if accent != core.accentColor || ink != core.ink {
+                core.ink = ink
                 // The page's colour: cursor, selection and links, then checked boxes.
                 core.accentColor = accent
                 textView.tintColor = accent
@@ -170,7 +172,7 @@ struct MarkdownTextView: UIViewRepresentable {
             // Styling comes from the markdown, not from the character before the cursor.
             // Without this, the empty line after a drawing gets the drawing's line height
             // (a cursor hundreds of points tall).
-            textView.typingAttributes = MarkdownStyler.baseAttributes
+            textView.typingAttributes = core.typingAttributes
         }
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
@@ -329,6 +331,7 @@ final class MarkdownUITextView: UITextView {
 import AppKit
 
 struct MarkdownTextView: NSViewRepresentable {
+    @Environment(\.notebook) private var notebook
     let viewModel: EditorViewModel
     var autoFocus = false
     /// Unused on macOS: drawings are edited on iPad or iPhone.
@@ -345,7 +348,7 @@ struct MarkdownTextView: NSViewRepresentable {
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.textContainerInset = NSSize(width: 16, height: 16)
-        textView.typingAttributes = MarkdownStyler.baseAttributes
+        textView.typingAttributes = context.coordinator.core.typingAttributes
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
@@ -370,7 +373,7 @@ struct MarkdownTextView: NSViewRepresentable {
             change: viewModel.lastTextChange,
             selection: viewModel.selection,
             drawingRevision: viewModel.drawingRevision,
-            accent: viewModel.page.displayColor.platformColor
+            ink: PlatformColor(notebook.ink), accent: viewModel.page.displayColor.platformColor
         )
     }
 
@@ -413,9 +416,10 @@ struct MarkdownTextView: NSViewRepresentable {
             }
         }
 
-        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, accent: NSColor) {
+        func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, ink: NSColor, accent: NSColor) {
             guard let textView, let storage = textView.textStorage else { return }
-            if accent != core.accentColor {
+            if accent != core.accentColor || ink != core.ink {
+                core.ink = ink
                 core.accentColor = accent
                 textView.insertionPointColor = accent
                 textView.linkTextAttributes = [.foregroundColor: accent, .cursor: NSCursor.pointingHand]
@@ -469,7 +473,7 @@ struct MarkdownTextView: NSViewRepresentable {
             guard let textView = notification.object as? NSTextView else { return }
             viewModel.selection = textView.selectedRange()
             // See the iOS coordinator: keep drawing line heights off the empty last line.
-            if !textView.hasMarkedText() { textView.typingAttributes = MarkdownStyler.baseAttributes }
+            if !textView.hasMarkedText() { textView.typingAttributes = core.typingAttributes }
         }
 
         func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString text: String?) -> Bool {

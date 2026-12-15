@@ -3,6 +3,7 @@ import JustClipPresentation
 import SwiftUI
 
 struct EditorScreen: View {
+    @Environment(\.notebook) private var notebook
     @State private var viewModel: EditorViewModel
     @State private var editingDrawing: Drawing?
     private let repository: any PageRepository
@@ -26,8 +27,11 @@ struct EditorScreen: View {
             #endif
         }
             .ignoresSafeArea(.container, edges: .bottom)
+            .background(notebook.background.ignoresSafeArea())
+            #if os(macOS)
             .navigationTitle(viewModel.page.isBlank ? "" : viewModel.title)
-            #if os(iOS)
+            #else
+            .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { toolbar }
@@ -52,7 +56,17 @@ struct EditorScreen: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            #if os(iOS)
+            if horizontalSizeClass == .compact {
+                Menu("Format", systemImage: "textformat") { formatButtons }
+            } else {
+                formatButtons
+            }
+            #else
             formatButtons
+            #endif
+        }
+        ToolbarItem(placement: .primaryAction) {
             ShareLink(item: viewModel.text) {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
