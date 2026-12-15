@@ -66,6 +66,7 @@ final class InlineDrawingView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if !isActive { setNonDrawingGestures(enabled: false, in: canvas) }
         canvas.frame = bounds
         canvas.contentSize = bounds.size
         let buttonSize = doneButton.intrinsicContentSize
@@ -96,6 +97,19 @@ final class InlineDrawingView: UIView {
         handle.isHidden = !isActive
         // Fingers draw only while active (and then the system Pencil-only setting decides).
         canvas.drawingPolicy = isActive ? .default : .pencilOnly
+        // While idle, PencilKit's own taps (its edit menu, selection) would swallow finger
+        // taps meant for the text, so only the drawing recognizer stays on: the Pencil
+        // still draws, and a finger tap reaches the text view underneath.
+        setNonDrawingGestures(enabled: isActive, in: canvas)
+    }
+
+    private func setNonDrawingGestures(enabled: Bool, in view: UIView) {
+        for recognizer in view.gestureRecognizers ?? [] where recognizer !== canvas.drawingGestureRecognizer {
+            recognizer.isEnabled = enabled
+        }
+        for subview in view.subviews {
+            setNonDrawingGestures(enabled: enabled, in: subview)
+        }
     }
 
     @objc private func resize(_ gesture: UIPanGestureRecognizer) {

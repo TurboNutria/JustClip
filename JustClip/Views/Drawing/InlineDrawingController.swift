@@ -164,8 +164,25 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
         let blank = InlineDrawingView()
         configure(blank)
         blank.canvas.accessibilityLabel = String(localized: "Draw here with Apple Pencil to add a drawing")
+
+        // The text view only places its cursor for touches on its own text, and this
+        // canvas sits on top of the empty space below the text. So a finger (or
+        // trackpad) tap here does what tapping below the text normally does: put the
+        // cursor at the end. The Pencil still draws.
+        let tap = UITapGestureRecognizer(target: self, action: #selector(blankSpaceTapped))
+        tap.allowedTouchTypes = [UITouch.TouchType.direct.rawValue, UITouch.TouchType.indirectPointer.rawValue].map(NSNumber.init)
+        blank.addGestureRecognizer(tap)
+
         self.blank = blank
         return blank
+    }
+
+    @objc private func blankSpaceTapped() {
+        guard let textView else { return }
+        if viewModel.activeDrawingID != nil { viewModel.activeDrawingID = nil }
+        textView.becomeFirstResponder()
+        let end = (textView.text as NSString).length
+        textView.selectedRange = NSRange(location: end, length: 0)
     }
 
     /// The Pencil drew in the blank space: make that canvas a real drawing at the end of the page.
