@@ -1,0 +1,16 @@
+{
+  "fill": { "solid": "srgb:0.45,0.56,0.95,1" },
+  "groups": [{
+    "layers": [{
+      "name": "JustClip",
+      "glass-specializations": [{ "value": false }, { "appearance": "tinted", "value": true }],
+      "image-name-specializations": [
+        { "value": "Light.png" },
+        { "appearance": "dark", "value": "Dark.png" },
+        { "appearance": "tinted", "value": "Glass.svg" }
+      ]
+    }],
+    "translucency-specializations": [{ "value": { "enabled": false, "value": 0.5 } }, { "appearance": "tinted", "value": { "enabled": true, "value": 0.65 } }]
+  }],
+  "supported-platforms": { "squares": ["iOS", "macOS"] }
+}
