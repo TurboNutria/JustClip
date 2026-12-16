@@ -172,8 +172,17 @@ struct MarkdownStyler {
         let style = Self.paragraphStyle {
             $0.firstLineHeadIndent = indent
             $0.headIndent = indent
+            // An item with no text yet is only hidden markup (shrunk to nothing), so
+            // without this its line collapses and the glyph gets clipped.
+            $0.minimumLineHeight = max($0.minimumLineHeight, Self.bodyLineHeight)
         }
         storage.addAttributes([.markdownBlock: decoration, .paragraphStyle: style], range: paragraph)
+    }
+
+    /// Natural line height of the body font.
+    private static var bodyLineHeight: CGFloat {
+        let font = bodyFont
+        return ceil(font.ascender - font.descender + font.leading)
     }
 
     private func decorateImage(_ token: MarkdownToken, id: UUID, in storage: NSTextStorage) {

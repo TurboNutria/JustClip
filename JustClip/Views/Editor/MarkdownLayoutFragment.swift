@@ -66,7 +66,10 @@ nonisolated final class MarkdownLayoutFragment: NSTextLayoutFragment {
             width: max(columnWidth, layoutFragmentFrame.maxX),
             height: layoutFragmentFrame.height
         )
-        return super.renderingSurfaceBounds.union(column)
+        var bounds = super.renderingSurfaceBounds.union(column)
+        // The glyph is centred on the first line and can be taller than it.
+        if let glyphFrame { bounds = bounds.union(glyphFrame) }
+        return bounds
     }
 
     override func draw(at point: CGPoint, in context: CGContext) {
