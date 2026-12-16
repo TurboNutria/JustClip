@@ -65,3 +65,12 @@ struct PageSearchTests {
         #expect(ranges.map { String(text[$0]) } == ["Café", "cafe", "tea"])
     }
 }
+
+@Suite("PageSearch.searchableText")
+struct SearchableTextTests {
+    @Test("Spotlight text has no markdown or picture lines, but keeps link addresses")
+    func text() {
+        let body = "# Trip\n- [ ] **Pack** bags\n[Hotel](https://hotel.example)\n\(ImageReference.markdown(for: UUID()))"
+        #expect(PageSearch.searchableText(of: body) == "Trip\nPack bags\nHotel https://hotel.example")
+    }
+}

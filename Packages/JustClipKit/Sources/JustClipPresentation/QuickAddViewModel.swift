@@ -54,36 +54,20 @@ public final class QuickAddViewModel {
     /// Returns true when the clip was saved, so the popover knows it can close.
     @discardableResult
     public func add() -> Bool {
-        guard canAdd else { return false }
-        guard var page = targetPage else {
-            return addToNewPage()
-        }
-        page.body = ClipInsertion.inserting(text, into: page.body, at: position)
-        page.modifiedAt = .now
-        return commit(page)
+        commit(toPage: targetPage?.id)
     }
 
     /// Makes a new page whose first line (and title) is the clip.
     @discardableResult
     public func addToNewPage() -> Bool {
-        guard canAdd else { return false }
-        let page = Page(
-            body: text.trimmingCharacters(in: .whitespacesAndNewlines),
-            sortKey: PageOrdering.key(after: pages.last?.sortKey)
-        )
-        return commit(page)
+        commit(toPage: nil)
     }
 
-    private func commit(_ page: Page) -> Bool {
+    private func commit(toPage pageID: Page.ID?) -> Bool {
+        guard canAdd else { return false }
         do {
-            var page = page
-            try repository.save(page)
-            // A pasted drawing line gets its own copy in this page (same rule as the
-            // editor). The page is saved first because a drawing must belong to a stored page.
-            let adoption = try DrawingCopies.copyBorrowedDrawings(in: page.body, pageID: page.id, repository: repository)
-            if adoption.body != page.body {
-                page.body = adoption.body
-                try repository.save(page)
+            guard let page = try ClipAdding.add(text, toPage: pageID, at: position, repository: repository) else {
+                return false
             }
             targetPageID = page.id
             text = ""

@@ -67,6 +67,12 @@ public enum PageSearch {
         return ranges.sorted { $0.lowerBound < $1.lowerBound }
     }
 
+    /// The page's text as it reads, one line per line, plus link addresses: what
+    /// Spotlight indexes. Picture and drawing lines are left out.
+    public static func searchableText(of body: String) -> String {
+        searchableLines(of: body).joined(separator: "\n")
+    }
+
     // MARK: - Helpers
 
     private static func contains(_ text: String, _ term: String) -> Bool {
