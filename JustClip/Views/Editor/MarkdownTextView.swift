@@ -61,6 +61,8 @@ struct MarkdownTextView: UIViewRepresentable {
         private var drawingRevision = -1
         private var isAdjusting = false
         private var layoutScheduled = false
+        /// The styler starts with placeholder colours; the first sync always applies the page's.
+        private var hasAppliedColors = false
 
         init(viewModel: EditorViewModel, editsDrawingsInline: Bool) {
             self.viewModel = viewModel
@@ -101,11 +103,13 @@ struct MarkdownTextView: UIViewRepresentable {
         /// Commands go on the undo stack; see `TextChange` for the rest.
         func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, activeDrawingID: UUID?, ink: UIColor, accent: UIColor) {
             guard let textView else { return }
-            if accent != core.accentColor || ink != core.ink {
+            if !hasAppliedColors || accent != core.accentColor || ink != core.ink {
+                hasAppliedColors = true
                 core.ink = ink
-                // The page's colour: cursor, selection and links, then checked boxes.
+                // The page's colour: cursor, selection and links, then checked boxes and bold.
                 core.accentColor = accent
                 textView.tintColor = accent
+                textView.linkTextAttributes = MarkdownStyler.linkAttributes(accent: accent)
                 core.restyleAll(textView.textStorage)
             }
             if let edit = TextDiff.minimalEdit(from: textView.text, to: text) {
@@ -244,7 +248,8 @@ struct MarkdownTextView: UIViewRepresentable {
             if touch.view is UIControl { return false }
             // The Pencil draws on drawings; it shouldn't also count as a tap.
             if touch.type == .pencil { return false }
-            return hit(at: touch.location(in: textView)) != nil
+            let point = touch.location(in: textView)
+            return hit(at: point) != nil || link(at: point) != nil
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
@@ -258,8 +263,30 @@ struct MarkdownTextView: UIViewRepresentable {
             case .drawing(let id):
                 openDrawing(id)
             case nil:
-                break
+                // An editable text view doesn't follow links by itself.
+                if let url = link(at: gesture.location(in: textView)) {
+                    UIApplication.shared.open(url)
+                }
             }
+        }
+
+        /// The link under `point`, if the point is on the link's text (not just nearest to it).
+        private func link(at point: CGPoint) -> URL? {
+            guard let textView, let position = textView.closestPosition(to: point) else { return nil }
+            let storage = textView.textStorage
+            let offset = textView.offset(from: textView.beginningOfDocument, to: position)
+            // The closest position can sit just after the link's last character.
+            for index in [offset, offset - 1] where index >= 0 && index < storage.length {
+                var linkRange = NSRange()
+                guard let url = storage.attribute(.link, at: index, effectiveRange: &linkRange) as? URL,
+                      let start = textView.position(from: textView.beginningOfDocument, offset: linkRange.location),
+                      let end = textView.position(from: start, offset: linkRange.length),
+                      let range = textView.textRange(from: start, to: end) else { continue }
+                if textView.selectionRects(for: range).contains(where: { $0.rect.insetBy(dx: -2, dy: -4).contains(point) }) {
+                    return url
+                }
+            }
+            return nil
         }
 
         private func accessibilityActions() -> [UIAccessibilityCustomAction] {
@@ -436,6 +463,8 @@ struct MarkdownTextView: NSViewRepresentable {
         private weak var textView: MarkdownNSTextView?
         private var drawingRevision = -1
         private var isAdjusting = false
+        /// The styler starts with placeholder colours; the first sync always applies the page's.
+        private var hasAppliedColors = false
 
         init(viewModel: EditorViewModel) {
             self.viewModel = viewModel
@@ -474,11 +503,13 @@ struct MarkdownTextView: NSViewRepresentable {
 
         func sync(text: String, change: TextChange, selection: NSRange, drawingRevision revision: Int, ink: NSColor, accent: NSColor) {
             guard let textView, let storage = textView.textStorage else { return }
-            if accent != core.accentColor || ink != core.ink {
+            if !hasAppliedColors || accent != core.accentColor || ink != core.ink {
+                hasAppliedColors = true
                 core.ink = ink
                 core.accentColor = accent
                 textView.insertionPointColor = accent
-                textView.linkTextAttributes = [.foregroundColor: accent, .cursor: NSCursor.pointingHand]
+                textView.linkTextAttributes = MarkdownStyler.linkAttributes(accent: accent)
+                    .merging([.cursor: NSCursor.pointingHand]) { $1 }
                 core.restyleAll(storage)
             }
             if let edit = TextDiff.minimalEdit(from: textView.string, to: text) {
