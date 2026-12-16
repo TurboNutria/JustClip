@@ -25,6 +25,53 @@ struct EditorViewModelTests {
         #expect(try repository.pages().isEmpty)
     }
 
+    @Test("Switching away from a page pinned while open keeps it pinned")
+    func flushKeepsPin() throws {
+        let page = Page(body: "Notes", sortKey: 1024)
+        let repository = InMemoryPageRepository(pages: [page])
+        let editor = EditorViewModel(page: page, repository: repository)
+        let list = PageListViewModel(repository: repository)
+        list.reload()
+
+        list.setPinned(true, for: [page.id])
+        editor.flush() // what switching to another page does
+
+        #expect(try repository.page(id: page.id)?.isPinned == true)
+    }
+
+    @Test("Typing after a pin, before the store refresh, keeps both")
+    func typingKeepsPinAndColour() throws {
+        let page = Page(body: "Notes", sortKey: 1024, color: .blue)
+        let repository = InMemoryPageRepository(pages: [page])
+        let editor = EditorViewModel(page: page, repository: repository)
+        let list = PageListViewModel(repository: repository)
+        list.reload()
+
+        list.setPinned(true, for: [page.id])
+        list.setColor(.green, for: page.id)
+        editor.text = "Notes, edited"
+        editor.flush()
+
+        let stored = try #require(try repository.page(id: page.id))
+        #expect(stored.isPinned)
+        #expect(stored.color == .green)
+        #expect(stored.body == "Notes, edited")
+    }
+
+    @Test("A store refresh picks up a pin from the sidebar")
+    func refreshTakesPin() {
+        let page = Page(body: "Notes", sortKey: 1024)
+        let repository = InMemoryPageRepository(pages: [page])
+        let editor = EditorViewModel(page: page, repository: repository)
+        let list = PageListViewModel(repository: repository)
+        list.reload()
+
+        list.setPinned(true, for: [page.id])
+        editor.refreshFromStore()
+
+        #expect(editor.page.isPinned)
+    }
+
     @Test("Formatting uses the current selection")
     func formatting() {
         let viewModel = EditorViewModel(page: Page(body: "Title"), repository: InMemoryPageRepository())

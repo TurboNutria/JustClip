@@ -222,8 +222,19 @@ public final class EditorViewModel {
         pendingSave?.cancel()
         pendingSave = nil
         // An untouched draft is never saved (see PageListViewModel).
-        if page.isBlank, (try? repository.page(id: page.id)) == nil { return }
-        perform { try repository.save(page) }
+        let stored = try? repository.page(id: page.id)
+        if page.isBlank, stored == nil { return }
+        perform { try repository.save(withSidebarState(of: stored)) }
+    }
+
+    /// The editor owns the text; the sidebar owns colour and pinning. Saving takes those
+    /// from the store, so a save (e.g. when switching pages) never undoes a pin or colour
+    /// picked while this page was open.
+    private func withSidebarState(of stored: Page?) -> Page {
+        guard let stored else { return page }
+        page.color = stored.color
+        page.isPinned = stored.isPinned
+        return page
     }
 
     /// Picks up edits from another device, unless there are local edits waiting to save.
@@ -232,10 +243,11 @@ public final class EditorViewModel {
         if pendingSave == nil, let stored, stored.modifiedAt > page.modifiedAt {
             lastTextChange = .external
             page = stored
-        } else if let stored, stored.color != page.color {
-            // A colour change (from the sidebar) isn't a text edit: take it even while
-            // typing is waiting to save, so the next save doesn't put the old colour back.
-            page.color = stored.color
+        } else if let stored {
+            // Colour and pinning (from the sidebar) aren't text edits: take them even
+            // while typing is waiting to save.
+            if stored.color != page.color { page.color = stored.color }
+            if stored.isPinned != page.isPinned { page.isPinned = stored.isPinned }
         }
         refreshDrawingStamps()
     }
