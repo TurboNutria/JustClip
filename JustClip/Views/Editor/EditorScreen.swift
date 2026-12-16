@@ -118,40 +118,120 @@ struct EditorScreen: View {
         #endif
     }
 
+    private enum LinkField { case address, label }
+    @FocusState private var focusedLinkField: LinkField?
+
     private var linkForm: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Add Link").font(.headline)
-            TextField("Web address", text: $linkAddress)
+        Group {
+            #if os(macOS)
+            VStack(alignment: .leading, spacing: 18) {
+                Label("Add Link", systemImage: "link")
+                    .font(.title2.bold())
+                    .labelStyle(.titleAndIcon)
+                linkFields
+                linkFeedback
+                HStack {
+                    Spacer()
+                    cancelLink
+                    addLink
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            .padding(24)
+            .frame(width: 420)
+            #else
+            NavigationStack {
+                Form {
+                    Section {
+                        linkFields
+                    } footer: {
+                        linkFeedback
+                    }
+                }
+                .navigationTitle("Add Link")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { cancelLink }
+                    ToolbarItem(placement: .confirmationAction) { addLink }
+                }
+            }
+            .presentationDetents([.medium, .large])
+            #endif
+        }
+        .tint(viewModel.page.displayColor.color)
+        .onAppear { focusedLinkField = linkAddress.isEmpty ? .address : .label }
+    }
+
+    @ViewBuilder
+    private var linkFields: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Web address", systemImage: "link")
+                .font(.subheadline.bold())
+            TextField("Web address", text: $linkAddress, prompt: Text("example.com"))
                 #if os(iOS)
                 .keyboardType(.URL)
                 .textInputAutocapitalization(.never)
+                .submitLabel(.next)
+                .onSubmit { focusedLinkField = .label }
                 #endif
                 .autocorrectionDisabled()
-            TextField("Display text (optional)", text: $linkLabel)
-            if linkSource != viewModel.text {
-                Text("The note changed. Cancel and select the text again.")
-            }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { addingLink = false }
-                    .keyboardShortcut(.cancelAction)
-                Button("Add Link") {
-                    guard let command = linkCommand else { return }
-                    viewModel.selection = linkSelection
-                    viewModel.apply(command)
-                    addingLink = false
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(linkCommand == nil)
-            }
+                .focused($focusedLinkField, equals: .address)
         }
-        .textFieldStyle(.roundedBorder)
-        .padding(24)
-        #if os(macOS)
-        .frame(width: 380)
-        #else
-        .presentationDetents([.medium, .large])
-        #endif
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Display text", systemImage: "textformat")
+                .font(.subheadline.bold())
+            TextField("Display text", text: $linkLabel, prompt: Text("Optional"))
+                .focused($focusedLinkField, equals: .label)
+                #if os(iOS)
+                .submitLabel(.done)
+                .onSubmit { insertLink() }
+                #endif
+        }
+    }
+
+    @ViewBuilder
+    private var linkFeedback: some View {
+        if linkSource != viewModel.text {
+            Label("The note changed. Cancel and select the text again.", systemImage: "exclamationmark.triangle")
+        } else if case let .link(label, destination) = linkCommand {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: label)
+                    .font(.body)
+                    .underline()
+                    .foregroundStyle(.tint)
+                    .lineLimit(2)
+                Text(verbatim: destination)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        } else if FormatCommand.webLink(label: "", address: linkAddress) != nil {
+            Text("Use one line of display text without a closing bracket (]).")
+        } else if !linkAddress.isEmpty {
+            Text("Enter a web address such as example.com.")
+        } else {
+            Text("Leave display text blank to show the web address.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var cancelLink: some View {
+        Button("Cancel", role: .cancel) { addingLink = false }
+            .keyboardShortcut(.cancelAction)
+    }
+
+    private var addLink: some View {
+        Button("Add Link", action: insertLink)
+            .keyboardShortcut(.defaultAction)
+            .disabled(linkCommand == nil)
+    }
+
+    private func insertLink() {
+        guard let command = linkCommand else { return }
+        viewModel.selection = linkSelection
+        viewModel.apply(command)
+        addingLink = false
     }
 
     private var linkCommand: FormatCommand? {
