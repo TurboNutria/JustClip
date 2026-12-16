@@ -1,12 +1,21 @@
+import AppIntents
 import JustClipDomain
 import JustClipPresentation
 import SwiftUI
 
 @main
 struct JustClipApp: App {
-    @State private var dependencies = AppDependencies()
+    @State private var dependencies: AppDependencies
     @State private var searchRequested = false
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let dependencies = AppDependencies()
+        _dependencies = State(initialValue: dependencies)
+        // Shortcuts, Siri and Spotlight can launch the app straight into an action,
+        // before any view appears, so this has to happen here.
+        AppDependencyManager.shared.add(dependency: dependencies)
+    }
 
     var body: some Scene {
         WindowGroup(id: SceneID.main) {

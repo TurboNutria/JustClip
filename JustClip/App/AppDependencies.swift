@@ -15,6 +15,7 @@ final class AppDependencies {
     private let container: ModelContainer
     /// Clips from the share extension (iOS). Nil when the App Group isn't available.
     private let shareInbox: (any ShareInbox)?
+    private let spotlight: SpotlightIndexer
 
     #if os(macOS)
     /// Set once the main window appears (see `JustClipApp`).
@@ -30,6 +31,8 @@ final class AppDependencies {
         pageList = PageListViewModel(repository: repository)
         let inbox = FileShareInbox.appGroup()
         shareInbox = inbox
+        spotlight = SpotlightIndexer(repository: repository)
+        spotlight.start()
         cleanUpDrawings()
         keepShareDirectoryCurrent()
         #if os(macOS)
@@ -61,7 +64,7 @@ final class AppDependencies {
             repository: repository,
             settings: settings,
             openMainWindow: { [weak self] in self?.bringMainWindowForward() },
-            openPage: { [weak self] id in self?.showPage(id) }
+            openPage: { [weak self] id in self?.show(pageID: id) }
         )
     }
 
@@ -73,18 +76,28 @@ final class AppDependencies {
             openMainWindow()
         }
     }
+    #endif
 
-    /// A page picked in the menu bar search: select it and show the window.
-    private func showPage(_ pageID: Page.ID) {
+    /// Shows a page: picked in the menu bar search, in Shortcuts or Siri, or in Spotlight.
+    func show(pageID: Page.ID) {
         pageList.reload()
         // A sidebar search that would hide the page ends, so its row is in view.
         if pageList.isSearching, !pageList.searchResults.contains(where: { $0.id == pageID }) {
             pageList.searchQuery = ""
         }
         pageList.selection = pageID
+        #if os(macOS)
         bringMainWindowForward()
+        #endif
     }
-    #endif
+
+    /// Opens a new, empty page (the "New Page" shortcut).
+    func startNewPage() {
+        pageList.createPage()
+        #if os(macOS)
+        bringMainWindowForward()
+        #endif
+    }
 
     /// Adds clips shared from other apps to their pages. Runs at launch and whenever the
     /// app comes to the front (see `JustClipApp`).
