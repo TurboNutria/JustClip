@@ -1,12 +1,25 @@
 import Foundation
 
 /// Toolbar and keyboard-accessory commands. They edit the markdown source.
-public enum FormatCommand: Sendable {
+public enum FormatCommand: Equatable, Sendable {
     case heading
     case bold
     case italic
     case checkbox
     case bullet
+    case link(label: String, destination: String)
+
+    public static func webLink(label: String, address: String) -> FormatCommand? {
+        let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let label = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !label.contains("]"), !label.contains(where: \.isNewline),
+              !address.isEmpty, !address.contains(where: \.isWhitespace) else { return nil }
+        let candidate = address.contains("://") ? address : "https://" + address
+        guard let url = URL(string: candidate), let host = LinkText.host(of: url.absoluteString),
+              !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+        let destination = url.absoluteString.replacingOccurrences(of: ")", with: "%29")
+        return .link(label: label.isEmpty ? address : label, destination: destination)
+    }
 }
 
 /// Applies a ``FormatCommand`` to the text around a selection.
@@ -20,11 +33,17 @@ public enum MarkdownFormatter {
 
     public static func apply(_ command: FormatCommand, to text: String, selection: NSRange) -> Result {
         switch command {
-        case .heading: toggleLinePrefix("# ", in: text, selection: selection, replacing: ["# ", "## ", "### "])
-        case .checkbox: toggleLinePrefix("- [ ] ", in: text, selection: selection, replacing: ["- [ ] ", "- [x] ", "- "])
-        case .bullet: toggleLinePrefix("- ", in: text, selection: selection, replacing: ["- [ ] ", "- [x] ", "- "])
-        case .bold: wrap(with: "**", in: text, selection: selection)
-        case .italic: wrap(with: "*", in: text, selection: selection)
+        case .link(let label, let destination):
+            let markup = "[\(label)](\(destination))"
+            return Result(
+                text: (text as NSString).replacingCharacters(in: selection, with: markup),
+                selection: NSRange(location: selection.location + markup.utf16.count, length: 0)
+            )
+        case .heading: return toggleLinePrefix("# ", in: text, selection: selection, replacing: ["# ", "## ", "### "])
+        case .checkbox: return toggleLinePrefix("- [ ] ", in: text, selection: selection, replacing: ["- [ ] ", "- [x] ", "- "])
+        case .bullet: return toggleLinePrefix("- ", in: text, selection: selection, replacing: ["- [ ] ", "- [x] ", "- "])
+        case .bold: return wrap(with: "**", in: text, selection: selection)
+        case .italic: return wrap(with: "*", in: text, selection: selection)
         }
     }
 

@@ -7,6 +7,7 @@ extension EditCommand {
     var undoActionName: String {
         switch self {
         case .format(.heading): String(localized: "Heading")
+        case .format(.link): String(localized: "Add Link")
         case .format(.bold): String(localized: "Bold")
         case .format(.italic): String(localized: "Italic")
         case .format(.checkbox): String(localized: "Checklist")
