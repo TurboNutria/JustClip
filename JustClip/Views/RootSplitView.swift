@@ -15,11 +15,12 @@ struct RootSplitView: View {
 
     @Bindable var pageList: PageListViewModel
     let repository: any PageRepository
+    @Binding var searchRequested: Bool
 
     var body: some View {
         let palette = theme.palette(for: scheme)
         NavigationSplitView {
-            PageSidebar(viewModel: pageList, usesSidebar: usesSidebar)
+            PageSidebar(viewModel: pageList, usesSidebar: usesSidebar, searchRequested: $searchRequested)
         } detail: {
             if let id = pageList.selection, let page = pageList.page(id: id) {
                 EditorScreen(page: page, repository: repository, autoFocus: page.isBlank)
@@ -40,5 +41,5 @@ struct RootSplitView: View {
 
 #Preview {
     let repository = InMemoryPageRepository.preview()
-    RootSplitView(pageList: PageListViewModel(repository: repository), repository: repository)
+    RootSplitView(pageList: PageListViewModel(repository: repository), repository: repository, searchRequested: .constant(false))
 }

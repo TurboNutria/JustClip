@@ -3,12 +3,19 @@ import JustClipDomain
 import Observation
 
 /// Drives the Mac menu bar popover: type or paste a clip, pick a page, add it.
+/// It can also search the pages, to open one in the app.
 @Observable
 public final class QuickAddViewModel {
     public var text = ""
     public var targetPageID: Page.ID?
     public var position: ClipPosition = .bottom
-    public private(set) var pages: [Page] = []
+    public private(set) var pages: [Page] = [] {
+        didSet { updateSearchResults() }
+    }
+    public var searchQuery = "" {
+        didSet { updateSearchResults() }
+    }
+    public private(set) var searchResults: [PageSearch.Result] = []
     /// Short confirmation such as "Added to Grocery run". Cleared when the next clip starts.
     public private(set) var confirmation: String?
     public private(set) var errorMessage: String?
@@ -26,6 +33,10 @@ public final class QuickAddViewModel {
 
     public var targetPage: Page? {
         pages.first { $0.id == targetPageID }
+    }
+
+    private func updateSearchResults() {
+        searchResults = PageSearch.results(for: searchQuery, in: pages)
     }
 
     /// Call when the popover opens.

@@ -29,6 +29,8 @@ struct MarkdownTextView: UIViewRepresentable {
         textView.backgroundColor = .clear
         textView.alwaysBounceVertical = true
         textView.keyboardDismissMode = .interactive
+        // ⌘F on a hardware keyboard: find within the page (⌥⌘F searches all pages).
+        textView.isFindInteractionEnabled = true
         textView.textContainerInset = UIEdgeInsets(top: 8, left: 16, bottom: 32, right: 16)
         textView.typingAttributes = context.coordinator.core.typingAttributes
         context.coordinator.configure(textView)
@@ -424,6 +426,9 @@ struct MarkdownTextView: NSViewRepresentable {
         textView.drawsBackground = false
         textView.isRichText = false
         textView.allowsUndo = true
+        // ⌘F: find within the page, in a bar above the text (⌥⌘F searches all pages).
+        textView.usesFindBar = true
+        textView.isIncrementalSearchingEnabled = true
         textView.isAutomaticQuoteSubstitutionEnabled = false
         textView.isAutomaticDashSubstitutionEnabled = false
         textView.textContainerInset = NSSize(width: 16, height: 16)

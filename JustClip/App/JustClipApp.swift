@@ -5,11 +5,12 @@ import SwiftUI
 @main
 struct JustClipApp: App {
     @State private var dependencies = AppDependencies()
+    @State private var searchRequested = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup(id: SceneID.main) {
-            RootSplitView(pageList: dependencies.pageList, repository: dependencies.repository)
+            RootSplitView(pageList: dependencies.pageList, repository: dependencies.repository, searchRequested: $searchRequested)
                 #if os(macOS)
                 .background(OpenWindowCapture { dependencies.openMainWindow = $0 })
                 #endif
@@ -22,6 +23,11 @@ struct JustClipApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Page") { dependencies.pageList.createPage() }
                     .keyboardShortcut("n")
+            }
+            CommandGroup(after: .textEditing) {
+                // Like Notes: ⌘F is for finding within the page, ⌥⌘F searches all pages.
+                Button("Search Pages") { searchRequested = true }
+                    .keyboardShortcut("f", modifiers: [.command, .option])
             }
         }
 
