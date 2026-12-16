@@ -82,8 +82,10 @@ struct DrawingSheet: View {
 
     var body: some View {
         NavigationStack {
+            // Strokes are stored at the block's top-left, so the canvas must start
+            // below the navigation bar or saved drawings open hidden under the title.
             DrawingCanvasView(strokeData: $drawing.strokeData)
-                .ignoresSafeArea()
+                .ignoresSafeArea(edges: .bottom)
                 .navigationTitle("Drawing")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
