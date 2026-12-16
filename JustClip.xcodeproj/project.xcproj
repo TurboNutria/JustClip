@@ -59,14 +59,9 @@
           ],
         },
       ],
-    }, {
-      "kind": "folder",
-      "path": "Shared",
-      "target-membership": [
-        "JustClip",
-        "JustClipWidgets",
-      ],
-    }, {
+    },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "JustClip", "JustClipWidgets" ] },
+    {
       "kind": "group",
       "name": "Products",
       "children": [
