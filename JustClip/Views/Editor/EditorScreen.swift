@@ -7,6 +7,11 @@ struct EditorScreen: View {
     @Environment(\.notebook) private var notebook
     @State private var viewModel: EditorViewModel
     @State private var editingDrawing: Drawing?
+    @State private var addingLink = false
+    @State private var linkLabel = ""
+    @State private var linkAddress = ""
+    @State private var linkSelection = NSRange()
+    @State private var linkSource = ""
     private let repository: any PageRepository
     private let autoFocus: Bool
 
@@ -36,6 +41,9 @@ struct EditorScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { toolbar }
+            .sheet(isPresented: $addingLink, onDismiss: { linkSource = "" }) {
+                linkForm
+            }
             .tint(viewModel.page.displayColor.color)
             .onDisappear { viewModel.flush() }
             .onChange(of: scenePhase) { _, phase in
@@ -112,6 +120,47 @@ struct EditorScreen: View {
         #endif
     }
 
+    private var linkForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Add Link").font(.headline)
+            TextField("Web address", text: $linkAddress)
+                #if os(iOS)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled()
+            TextField("Display text (optional)", text: $linkLabel)
+            if linkSource != viewModel.text {
+                Text("The note changed. Cancel and select the text again.")
+            }
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { addingLink = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Add Link") {
+                    guard let command = linkCommand else { return }
+                    viewModel.selection = linkSelection
+                    viewModel.apply(command)
+                    addingLink = false
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(linkCommand == nil)
+            }
+        }
+        .textFieldStyle(.roundedBorder)
+        .padding(24)
+        #if os(macOS)
+        .frame(width: 380)
+        #else
+        .presentationDetents([.medium, .large])
+        #endif
+    }
+
+    private var linkCommand: FormatCommand? {
+        guard linkSource == viewModel.text else { return nil }
+        return .webLink(label: linkLabel, address: linkAddress)
+    }
+
     @ViewBuilder
     private var formatButtons: some View {
         Button("Heading", systemImage: "number") { viewModel.apply(.heading) }
@@ -119,6 +168,15 @@ struct EditorScreen: View {
             .keyboardShortcut("b")
         Button("Italic", systemImage: "italic") { viewModel.apply(.italic) }
             .keyboardShortcut("i")
+        Button("Add Link", systemImage: "link") {
+            linkSource = viewModel.text
+            linkSelection = viewModel.selection
+            guard let range = Range(linkSelection, in: linkSource) else { return }
+            linkLabel = String(linkSource[range])
+            linkAddress = LinkText.host(of: linkLabel) == nil ? "" : linkLabel
+            addingLink = true
+        }
+        .keyboardShortcut("k")
         Button("Checklist", systemImage: "checklist") { viewModel.apply(.checkbox) }
         #if os(iOS)
         Button("Drawing", systemImage: "pencil.tip.crop.circle.badge.plus") {

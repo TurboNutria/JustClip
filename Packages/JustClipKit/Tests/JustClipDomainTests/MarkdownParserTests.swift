@@ -4,6 +4,25 @@ import Testing
 
 @Suite("MarkdownParser")
 struct MarkdownParserTests {
+    @Test("Live links follow edits to the current paragraph and exclude punctuation")
+    func liveLinks() {
+        let prefix = "https://other.com\n🌐 "
+        for address in ["https://example.com/a", "https://example.com/abc?q=1"] {
+            let text = prefix + address + "."
+            let tokens = MarkdownParser.editorTokens(in: text, editedRange: NSRange(location: text.utf16.count - 1, length: 0))
+            #expect(tokens == [MarkdownToken(kind: .link(destination: address),
+                                             content: prefix.utf16.count..<(text.utf16.count - 1), syntax: [])])
+        }
+    }
+
+    @Test("Pasted links preserve code and explicit link destinations")
+    func pastedLinks() {
+        let text = "`https://code.com` [https://label.com](https://target.com) https://one.com/a https://two.com/b"
+        let tokens = MarkdownParser.editorTokens(in: text, editedRange: NSRange(location: 0, length: text.utf16.count))
+        #expect(tokens.map(\.kind) == [.code, .link(destination: "https://target.com"),
+                                      .link(destination: "https://one.com/a"), .link(destination: "https://two.com/b")])
+    }
+
     @Test("Headings hide the marker and keep the level")
     func heading() throws {
         let token = try #require(MarkdownParser.parse("## Today").first)

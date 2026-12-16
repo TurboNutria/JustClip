@@ -55,6 +55,33 @@ public enum MarkdownParser {
         return tokens
     }
 
+    private static let linkDetector = try! NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+
+    /// Bare URLs are interactive in the editor without becoming Markdown syntax.
+    public static func editorTokens(in text: String, editedRange: NSRange) -> [MarkdownToken] {
+        let paragraphs = (text as NSString).paragraphRange(for: editedRange)
+        var tokens = parse(text, in: paragraphs)
+        var visible = IndexSet(integersIn: Range(paragraphs)!)
+        for token in tokens {
+            for marker in token.syntax { visible.remove(integersIn: marker) }
+            switch token.kind {
+            case .code, .link:
+                visible.remove(integersIn: token.content)
+            default:
+                break
+            }
+        }
+        // Markdown delimiters can prevent detection of other URLs on the same line.
+        for span in visible.rangeView {
+            for match in linkDetector.matches(in: text, range: NSRange(span)) {
+                guard let url = match.url, let scheme = url.scheme?.lowercased(),
+                      scheme == "http" || scheme == "https", let range = Range(match.range) else { continue }
+                tokens.append(MarkdownToken(kind: .link(destination: url.absoluteString), content: range, syntax: []))
+            }
+        }
+        return tokens
+    }
+
     /// One line with markdown syntax removed. Used for page titles and previews.
     public static func plainText(of line: String) -> String {
         let ns = line as NSString

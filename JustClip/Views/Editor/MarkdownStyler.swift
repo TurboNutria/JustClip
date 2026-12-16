@@ -116,7 +116,7 @@ struct MarkdownStyler {
 
         storage.setAttributes(baseAttributes, range: paragraphs)
 
-        for token in MarkdownParser.parse(storage.string, in: paragraphs) {
+        for token in MarkdownParser.editorTokens(in: storage.string, editedRange: paragraphs) {
             let content = NSRange(token.content)
             switch token.kind {
             case .heading(let level):
