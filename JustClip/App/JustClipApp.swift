@@ -7,6 +7,9 @@ import SwiftUI
 struct JustClipApp: App {
     @State private var dependencies: AppDependencies
     @State private var searchRequested = false
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var appDelegate
+    #endif
     @AppStorage(NotebookTheme.storageKey) private var theme = NotebookTheme.automatic
     @Environment(\.scenePhase) private var scenePhase
 
@@ -23,6 +26,8 @@ struct JustClipApp: App {
             RootSplitView(pageList: dependencies.pageList, repository: dependencies.repository, searchRequested: $searchRequested)
                 #if os(macOS)
                 .background(OpenWindowCapture { dependencies.openMainWindow = $0 })
+                // ⌘F outside the editor searches the pages (see MacAppDelegate).
+                .onAppear { appDelegate.searchPages = { searchRequested = true } }
                 #endif
                 // Taps on widgets.
                 .onOpenURL { url in
