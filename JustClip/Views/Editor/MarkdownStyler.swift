@@ -91,7 +91,7 @@ struct MarkdownStyler {
     var pageImages: PageImageProvider?
     /// Width of the text column, so images get the right height. Set by the editor.
     var columnWidth: CGFloat = 560
-    /// The page's colour, used for checked boxes.
+    /// The page's colour, used for checked boxes, bold text and links.
     var accentColor: PlatformColor = .systemBlue
 
     static var bodyFont: PlatformFont { .systemFont(ofSize: bodySize) }
@@ -127,6 +127,7 @@ struct MarkdownStyler {
                 storage.addAttribute(.paragraphStyle, value: style, range: ns.paragraphRange(for: content))
             case .bold:
                 Self.addTrait(.bold, to: content, in: storage)
+                storage.addAttribute(.foregroundColor, value: accentColor, range: content)
             case .italic:
                 Self.addTrait(.italic, to: content, in: storage)
             case .code:
@@ -136,7 +137,7 @@ struct MarkdownStyler {
                 ], range: content)
             case .link(let destination):
                 if let url = URL(string: destination) {
-                    storage.addAttribute(.link, value: url, range: content)
+                    storage.addAttributes(Self.linkAttributes(accent: accentColor).merging([.link: url]) { $1 }, range: content)
                 }
             case .quote:
                 storage.addAttribute(.foregroundColor, value: ink.withAlphaComponent(0.7), range: content)
@@ -217,6 +218,12 @@ struct MarkdownStyler {
     }
 
     // MARK: - Helpers
+
+    /// How links look: the page's colour, underlined. The text views get the same
+    /// attributes as `linkTextAttributes`, which otherwise override the storage's.
+    static func linkAttributes(accent: PlatformColor) -> [NSAttributedString.Key: Any] {
+        [.foregroundColor: accent, .underlineStyle: NSUnderlineStyle.single.rawValue]
+    }
 
     private static func paragraphStyle(_ configure: (NSMutableParagraphStyle) -> Void) -> NSParagraphStyle {
         let style = baseParagraphStyle.mutableCopy() as! NSMutableParagraphStyle
