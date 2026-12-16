@@ -30,6 +30,12 @@ struct PageRow: View {
                         .foregroundStyle(page.isBlank ? notebook.ink.opacity(0.7) : notebook.ink)
                         .lineLimit(1)
                     Spacer(minLength: 4)
+                    if page.isPinned {
+                        Image(systemName: "pin.fill")
+                            .font(.caption2)
+                            .foregroundStyle(tint)
+                            .accessibilityLabel("Pinned")
+                    }
                     if !page.isBlank {
                         Text(RelativeStamp.string(for: page.modifiedAt))
                             .font(.caption)

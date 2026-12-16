@@ -7,12 +7,14 @@ extension PageRecord {
     convenience init(_ page: Page) {
         self.init(id: page.id, body: page.body, sortKey: page.sortKey, createdAt: page.createdAt, modifiedAt: page.modifiedAt)
         colorName = page.color?.rawValue
+        isPinned = page.isPinned
     }
 
     func update(from page: Page) {
         if body != page.body { body = page.body }
         if sortKey != page.sortKey { sortKey = page.sortKey }
         if colorName != page.color?.rawValue { colorName = page.color?.rawValue }
+        if isPinned != page.isPinned { isPinned = page.isPinned }
         if modifiedAt != page.modifiedAt { modifiedAt = page.modifiedAt }
     }
 
@@ -22,6 +24,7 @@ extension PageRecord {
             body: body,
             sortKey: sortKey,
             color: colorName.flatMap(PageColor.init(rawValue:)),
+            isPinned: isPinned,
             createdAt: createdAt,
             modifiedAt: modifiedAt
         )

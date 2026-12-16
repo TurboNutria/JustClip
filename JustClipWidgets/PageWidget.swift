@@ -4,7 +4,8 @@ import SwiftUI
 import WidgetKit
 
 /// Small widget: one page, with its title in a shaded band over the page's colour.
-/// Touch and hold → Edit Widget to choose the page; until then it shows the latest edit.
+/// Touch and hold → Edit Widget to choose the page; until then it shows the first pinned
+/// page, or the latest edit when nothing is pinned.
 struct PageWidget: Widget {
     // Stored in people's widget setups: don't change.
     let kind = "PageWidget"
@@ -64,7 +65,7 @@ struct WidgetPageQuery: EntityStringQuery {
             .map(WidgetPageEntity.init(page:))
     }
 
-    /// Most recently edited first.
+    /// Pinned pages first, then the most recently edited (see `WidgetPages.snapshot`).
     func suggestedEntities() async throws -> [WidgetPageEntity] {
         WidgetData.pages().map(WidgetPageEntity.init(page:))
     }

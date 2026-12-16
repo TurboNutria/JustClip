@@ -4,13 +4,16 @@ import SwiftUI
 import WidgetKit
 
 /// What the widgets read: the pages the app left in the App Group, and the theme.
+///
+/// The readers are `nonisolated`: App Intents runs the page queries off the main
+/// actor, and all they do is read a file and UserDefaults, which is safe anywhere.
 enum WidgetData {
-    static func pages() -> [WidgetPage] {
+    nonisolated static func pages() -> [WidgetPage] {
         FileWidgetPageStore.appGroup()?.load() ?? []
     }
 
     /// The notebook theme picked in the app's Settings.
-    static func theme() -> NotebookTheme {
+    nonisolated static func theme() -> NotebookTheme {
         UserDefaults(suiteName: FileShareInbox.appGroupID)?
             .string(forKey: NotebookTheme.sharedKey)
             .flatMap(NotebookTheme.init(rawValue:)) ?? .automatic
