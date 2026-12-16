@@ -8,6 +8,8 @@ public struct Page: Identifiable, Hashable, Sendable {
     public var sortKey: Double
     /// The colour picked for the page, or nil for automatic (see `PageColor`).
     public var color: PageColor?
+    /// Pinned pages stay at the top of the sidebar, above the rest.
+    public var isPinned: Bool
     public let createdAt: Date
     public var modifiedAt: Date
 
@@ -16,6 +18,7 @@ public struct Page: Identifiable, Hashable, Sendable {
         body: String = "",
         sortKey: Double = 0,
         color: PageColor? = nil,
+        isPinned: Bool = false,
         createdAt: Date = .now,
         modifiedAt: Date = .now
     ) {
@@ -23,6 +26,7 @@ public struct Page: Identifiable, Hashable, Sendable {
         self.body = body
         self.sortKey = sortKey
         self.color = color
+        self.isPinned = isPinned
         self.createdAt = createdAt
         self.modifiedAt = modifiedAt
     }

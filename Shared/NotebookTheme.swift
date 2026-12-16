@@ -38,7 +38,7 @@ extension NotebookTheme {
     static let storageKey = "notebookTheme"
     /// The app copies the choice into the App Group's defaults under this key, so the
     /// widgets can follow it.
-    static let sharedKey = "widget.notebookTheme"
+    nonisolated static let sharedKey = "widget.notebookTheme"
 }
 
 struct NotebookPalette {

@@ -25,6 +25,11 @@ public enum PageOrdering {
         }
     }
 
+    /// Pinned pages first, then the rest; each group keeps its sort-key order.
+    public static func pinnedFirst(_ pages: [Page]) -> [Page] {
+        pages.filter(\.isPinned) + pages.filter { !$0.isPinned }
+    }
+
     public static func needsRebalance(_ sortedKeys: [Double]) -> Bool {
         zip(sortedKeys, sortedKeys.dropFirst()).contains { $1 - $0 < minimumGap }
     }

@@ -32,13 +32,31 @@ public struct WidgetPage: Identifiable, Codable, Equatable, Sendable {
     public let lines: [Line]
     public let color: PageColor
     public let modifiedAt: Date
+    /// Pinned in the app's sidebar; the widgets list these first.
+    public let isPinned: Bool
 
-    public init(id: UUID, title: String, lines: [Line], color: PageColor, modifiedAt: Date) {
+    public init(id: UUID, title: String, lines: [Line], color: PageColor, modifiedAt: Date, isPinned: Bool = false) {
         self.id = id
         self.title = title
         self.lines = lines
         self.color = color
         self.modifiedAt = modifiedAt
+        self.isPinned = isPinned
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, lines, color, modifiedAt, isPinned
+    }
+
+    /// Snapshots written before pinning existed have no `isPinned`; read them as unpinned.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        lines = try container.decode([Line].self, forKey: .lines)
+        color = try container.decode(PageColor.self, forKey: .color)
+        modifiedAt = try container.decode(Date.self, forKey: .modifiedAt)
+        isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
     }
 
     /// The first line with text, for one-line previews in the page list widgets.
@@ -55,6 +73,7 @@ public struct WidgetPage: Identifiable, Codable, Equatable, Sendable {
         title = page.title
         color = page.displayColor
         modifiedAt = page.modifiedAt
+        isPinned = page.isPinned
         lines = Self.lines(of: page.body)
     }
 
@@ -97,13 +116,15 @@ public struct WidgetPage: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
-/// What the widgets show, in the order they show it: most recently edited first.
+/// What the widgets show, in the order they show it: pinned pages first, in their
+/// sidebar order, then the rest, most recently edited first. So a pinned page is the
+/// one an unconfigured page widget shows, and pinned pages are never pushed off a list.
 public enum WidgetPages {
     public static func snapshot(of pages: [Page]) -> [WidgetPage] {
-        pages
-            .filter { !$0.isBlank }
-            .sorted { $0.modifiedAt > $1.modifiedAt }
-            .map(WidgetPage.init(page:))
+        let shown = pages.filter { !$0.isBlank }
+        let pinned = shown.filter(\.isPinned).sorted { $0.sortKey < $1.sortKey }
+        let recent = shown.filter { !$0.isPinned }.sorted { $0.modifiedAt > $1.modifiedAt }
+        return (pinned + recent).map(WidgetPage.init(page:))
     }
 }
 

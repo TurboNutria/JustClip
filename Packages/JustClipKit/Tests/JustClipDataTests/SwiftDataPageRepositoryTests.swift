@@ -34,6 +34,16 @@ struct SwiftDataPageRepositoryTests {
         #expect(try repository.pages().map(\.color) == [.red, nil])
     }
 
+    @Test("Pinning is stored and can be undone")
+    func pinned() throws {
+        var page = Page(body: "Pinned", sortKey: 1, isPinned: true)
+        try repository.save(page)
+        #expect(try repository.page(id: page.id)?.isPinned == true)
+        page.isPinned = false
+        try repository.save(page)
+        #expect(try repository.page(id: page.id)?.isPinned == false)
+    }
+
     @Test("Pages come back sorted by sort key")
     func sorted() throws {
         try repository.save(Page(body: "B", sortKey: 2048))

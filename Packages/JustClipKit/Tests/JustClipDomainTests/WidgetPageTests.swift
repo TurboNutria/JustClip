@@ -34,4 +34,24 @@ struct WidgetPageTests {
         let blank = Page(body: "  ", modifiedAt: Date(timeIntervalSince1970: 3))
         #expect(WidgetPages.snapshot(of: [old, new, blank]).map(\.title) == ["New", "Old"])
     }
+
+    @Test("Pinned pages come first, in sidebar order, even when edited long ago")
+    func pinnedFirst() {
+        let recent = Page(body: "Recent", sortKey: 1, modifiedAt: Date(timeIntervalSince1970: 9))
+        let pinB = Page(body: "Pin B", sortKey: 3, isPinned: true, modifiedAt: Date(timeIntervalSince1970: 2))
+        let pinA = Page(body: "Pin A", sortKey: 2, isPinned: true, modifiedAt: Date(timeIntervalSince1970: 1))
+        let snapshot = WidgetPages.snapshot(of: [recent, pinB, pinA])
+        #expect(snapshot.map(\.title) == ["Pin A", "Pin B", "Recent"])
+        #expect(snapshot.map(\.isPinned) == [true, true, false])
+    }
+
+    @Test("Snapshots saved before pinning still load, unpinned")
+    func decodesOldSnapshot() throws {
+        let page = WidgetPage(page: Page(body: "Old\nline"))
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(page)) as? [String: Any])
+        json["isPinned"] = nil
+        let decoded = try JSONDecoder().decode(WidgetPage.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(decoded.title == "Old")
+        #expect(!decoded.isPinned)
+    }
 }

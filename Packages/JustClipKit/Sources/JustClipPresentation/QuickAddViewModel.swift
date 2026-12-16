@@ -42,7 +42,7 @@ public final class QuickAddViewModel {
     /// Call when the popover opens.
     public func reload() {
         do {
-            pages = try repository.pages()
+            pages = PageOrdering.pinnedFirst(try repository.pages())
             if targetPage == nil { targetPageID = pages.last?.id }
             confirmation = nil
         } catch {
@@ -73,7 +73,7 @@ public final class QuickAddViewModel {
             text = ""
             confirmation = "Added to \(page.title)"
             errorMessage = nil
-            pages = try repository.pages()
+            pages = PageOrdering.pinnedFirst(try repository.pages())
             return true
         } catch {
             errorMessage = error.localizedDescription

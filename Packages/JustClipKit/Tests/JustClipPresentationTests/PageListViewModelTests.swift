@@ -110,4 +110,60 @@ struct PageListViewModelTests {
         #expect(try repository.page(id: page.id)?.color == .pink)
         #expect(try repository.page(id: page.id)?.body == "Notes!")
     }
+
+    @Test("Pinned pages come first, and unpinning puts them back in place")
+    func pinning() throws {
+        let pages = [
+            Page(body: "A", sortKey: 1024),
+            Page(body: "B", sortKey: 2048),
+            Page(body: "C", sortKey: 3072),
+        ]
+        let repository = InMemoryPageRepository(pages: pages)
+        let viewModel = PageListViewModel(repository: repository)
+        viewModel.reload()
+
+        viewModel.setPinned(true, for: [pages[2].id])
+        #expect(viewModel.pages.map(\.body) == ["C", "A", "B"])
+        #expect(viewModel.pinnedPages.map(\.body) == ["C"])
+        #expect(try repository.page(id: pages[2].id)?.modifiedAt == pages[2].modifiedAt)
+
+        viewModel.setPinned(false, for: [pages[2].id])
+        #expect(viewModel.pages.map(\.body) == ["A", "B", "C"])
+        #expect(viewModel.pinnedPages.isEmpty)
+    }
+
+    @Test("A draft can't be pinned")
+    func draftNotPinnable() {
+        let viewModel = PageListViewModel(repository: InMemoryPageRepository())
+        let id = viewModel.createPage()
+        #expect(!viewModel.canPin(id))
+        viewModel.setPinned(true, for: [id])
+        #expect(viewModel.pinnedPages.isEmpty)
+    }
+
+    @Test("Moving inside the unpinned section ignores pinned pages")
+    func moveBelowPinned() throws {
+        let pages = [
+            Page(body: "Pin", sortKey: 1024, isPinned: true),
+            Page(body: "A", sortKey: 2048),
+            Page(body: "B", sortKey: 3072),
+        ]
+        let viewModel = PageListViewModel(repository: InMemoryPageRepository(pages: pages))
+        viewModel.reload()
+
+        viewModel.move(fromOffsets: [1], toOffset: 0, pinned: false)
+
+        #expect(viewModel.pages.map(\.body) == ["Pin", "B", "A"])
+    }
+
+    @Test("A new page goes after every other page, pinned or not")
+    func newPageKey() throws {
+        let pinned = Page(body: "Pin", sortKey: 5000, isPinned: true)
+        let other = Page(body: "A", sortKey: 1024)
+        let viewModel = PageListViewModel(repository: InMemoryPageRepository(pages: [pinned, other]))
+        viewModel.reload()
+        let id = viewModel.createPage()
+        #expect(try #require(viewModel.page(id: id)).sortKey > 5000)
+        #expect(viewModel.pages.last?.id == id)
+    }
 }

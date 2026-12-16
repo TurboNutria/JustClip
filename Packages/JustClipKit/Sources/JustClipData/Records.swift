@@ -14,6 +14,8 @@ final class PageRecord {
     /// `PageColor` raw value; nil means automatic. Optional, so existing stores and
     /// CloudKit records migrate without a default.
     var colorName: String?
+    /// Kept at the top of the sidebar. Defaults to false, so existing records migrate.
+    var isPinned: Bool = false
     var createdAt: Date = Date.now
     var modifiedAt: Date = Date.now
 

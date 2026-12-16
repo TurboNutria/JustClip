@@ -133,6 +133,13 @@ struct PageRowLink: View {
                 .foregroundStyle(notebook.ink)
                 .lineLimit(1)
                 Spacer(minLength: 0)
+                if page.isPinned {
+                    Image(systemName: "pin.fill")
+                        .font(.caption2)
+                        .foregroundStyle(tint.accent)
+                        .widgetAccentable()
+                        .accessibilityLabel("Pinned")
+                }
             }
             .padding(.leading, 6)
             .padding(.trailing, 10)

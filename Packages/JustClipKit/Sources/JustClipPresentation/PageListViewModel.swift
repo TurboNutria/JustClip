@@ -2,15 +2,15 @@ import Foundation
 import JustClipDomain
 import Observation
 
-/// Drives the sidebar: the list of pages, search, selection, the + button, reordering
-/// and deleting.
+/// Drives the sidebar: the list of pages, search, selection, the + button, pinning,
+/// reordering and deleting.
 ///
 /// A page made with + (or on first launch) is a *draft*: it shows in the list and
 /// can be selected, but isn't saved until something is typed in it. That way a fresh
 /// install on each device doesn't sync an empty "New Page" to all the others.
 @Observable
 public final class PageListViewModel {
-    /// Saved pages, plus the draft (if any) at the end.
+    /// Saved pages, pinned ones first, plus the draft (if any) at the end.
     public private(set) var pages: [Page] = []
     public var selection: Page.ID?
     /// The sidebar's search field. While it has words, the list shows ``searchResults``.
@@ -58,7 +58,7 @@ public final class PageListViewModel {
             if let draft, stored.contains(where: { $0.id == draft.id }) {
                 self.draft = nil
             }
-            pages = stored + (draft.map { [$0] } ?? [])
+            pages = PageOrdering.pinnedFirst(stored) + (draft.map { [$0] } ?? [])
             updateSearchResults()
             if let selection, !pages.contains(where: { $0.id == selection }) {
                 self.selection = nil
@@ -68,6 +68,12 @@ public final class PageListViewModel {
             errorMessage = error.localizedDescription
         }
     }
+
+    /// The sidebar's "Pinned" section.
+    public var pinnedPages: [Page] { pages.filter(\.isPinned) }
+
+    /// Everything else, including the draft.
+    public var unpinnedPages: [Page] { pages.filter { !$0.isPinned } }
 
     public var isSearching: Bool {
         !PageSearch.terms(in: searchQuery).isEmpty
@@ -86,7 +92,7 @@ public final class PageListViewModel {
             selection = draft.id
             return draft.id
         }
-        let page = Page(sortKey: PageOrdering.key(after: pages.last?.sortKey), color: nextColor)
+        let page = Page(sortKey: PageOrdering.key(after: pages.map(\.sortKey).max()), color: nextColor)
         draft = page
         pages.append(page)
         selection = page.id
@@ -96,7 +102,7 @@ public final class PageListViewModel {
     /// The colour the + button shows: the one the next new page will get.
     public var nextColor: PageColor {
         if let draft { return draft.displayColor }
-        return pages.last?.displayColor.next() ?? .orange
+        return (unpinnedPages.last ?? pages.last)?.displayColor.next() ?? .orange
     }
 
     /// Picks a page's colour.
@@ -112,6 +118,22 @@ public final class PageListViewModel {
         // A colour change isn't an edit, so it doesn't bump modifiedAt.
         perform { try repository.save(page) }
         reload()
+    }
+
+    /// Pins or unpins pages. A draft can't be pinned until something is typed in it.
+    /// Like a colour change, this isn't an edit, so it doesn't bump modifiedAt.
+    public func setPinned(_ isPinned: Bool, for ids: some Sequence<Page.ID>) {
+        for id in ids where !isDraft(id) {
+            guard var page = pages.first(where: { $0.id == id }), page.isPinned != isPinned else { continue }
+            page.isPinned = isPinned
+            perform { try repository.save(page) }
+        }
+        reload()
+    }
+
+    /// Whether a page can be pinned (saved pages only).
+    public func canPin(_ id: Page.ID) -> Bool {
+        !isDraft(id) && page(id: id) != nil
     }
 
     /// For image thumbnails in the list.
@@ -143,9 +165,10 @@ public final class PageListViewModel {
         reload()
     }
 
-    /// List reordering. Only the moved page gets a new sort key (fewer sync conflicts).
-    public func move(fromOffsets source: IndexSet, toOffset destination: Int) {
-        var reordered = pages.filter { !isDraft($0.id) }
+    /// List reordering within one section (offsets are relative to ``pinnedPages`` or
+    /// ``unpinnedPages``). Only the moved page gets a new sort key (fewer sync conflicts).
+    public func move(fromOffsets source: IndexSet, toOffset destination: Int, pinned: Bool = false) {
+        var reordered = (pinned ? pinnedPages : unpinnedPages).filter { !isDraft($0.id) }
         guard source.allSatisfy({ $0 < reordered.count }) else { return }
         let moved = source.map { reordered[$0] }
         // Same semantics as SwiftUI's `move(fromOffsets:toOffset:)`, without importing SwiftUI here.
