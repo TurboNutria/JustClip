@@ -76,6 +76,38 @@ struct SharedClipImportTests {
         #expect(try repository.page(id: page.id)?.body == "Reading list\nnew\nold")
     }
 
+    @Test("Shared pictures are stored on the page, as image lines after the text")
+    func images() throws {
+        let page = Page(body: "Screenshots")
+        let repository = InMemoryPageRepository(pages: [page])
+        let inbox = InMemoryShareInbox()
+        let picture = SharedImage(data: Data([0xFF, 0xD8]), pixelWidth: 1200, pixelHeight: 800)
+        try inbox.add(SharedClip(text: "The bug", images: [picture], destination: .page(page.id)))
+
+        #expect(try SharedClipImport.run(inbox: inbox, repository: repository) == 1)
+        #expect(try repository.page(id: page.id)?.body == "Screenshots\nThe bug\n\(ImageReference.markdown(for: picture.id))")
+        let stored = try #require(try repository.image(id: picture.id))
+        #expect(stored.pageID == page.id)
+        #expect(stored.data == picture.data)
+        #expect(stored.pixelWidth == 1200 && stored.pixelHeight == 800)
+        #expect(try inbox.pending().isEmpty)
+    }
+
+    @Test("A clip of only pictures makes an untitled new page")
+    func imagesOnly() throws {
+        let repository = InMemoryPageRepository()
+        let inbox = InMemoryShareInbox()
+        let pictures = [SharedImage(data: Data([1]), pixelWidth: 10, pixelHeight: 10),
+                        SharedImage(data: Data([2]), pixelWidth: 10, pixelHeight: 10)]
+        try inbox.add(SharedClip(text: "  ", images: pictures, destination: .newPage))
+
+        try SharedClipImport.run(inbox: inbox, repository: repository)
+        let page = try #require(try repository.pages().first)
+        #expect(page.title == PageTitle.placeholder)
+        #expect(ImageReference.imageIDs(in: page.body) == pictures.map(\.id))
+        #expect(try repository.image(id: pictures[1].id)?.pageID == page.id)
+    }
+
     @Test("The page directory lists titled pages in order")
     func directory() {
         let pages = [Page(body: "# One"), Page(body: "   "), Page(body: "Two\nmore")]

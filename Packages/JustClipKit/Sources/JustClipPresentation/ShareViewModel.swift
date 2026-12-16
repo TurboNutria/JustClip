@@ -3,6 +3,7 @@ import JustClipDomain
 import Observation
 
 /// Drives the share sheet: edit the clip, pick a page (or a new one), and add it.
+/// A clip can be text, pictures, or both.
 @Observable
 public final class ShareViewModel {
     public enum Choice: Hashable, Sendable {
@@ -11,6 +12,10 @@ public final class ShareViewModel {
     }
 
     public var text: String
+    /// Shared pictures, already resized. The person can take any of them out.
+    public var images: [SharedImage] = []
+    /// True while shared pictures are still being read and resized.
+    public var isLoadingImages = false
     public var choice: Choice
     public var position: ClipPosition = .bottom
     public let pages: [PageSummary]
@@ -34,7 +39,11 @@ public final class ShareViewModel {
     }
 
     public var canAdd: Bool {
-        !text.allSatisfy(\.isWhitespace)
+        !isLoadingImages && (!text.allSatisfy(\.isWhitespace) || !images.isEmpty)
+    }
+
+    public func removeImage(id: UUID) {
+        images.removeAll { $0.id == id }
     }
 
     /// The page to remember for next time, if any.
@@ -52,7 +61,7 @@ public final class ShareViewModel {
         case .newPage: .newPage
         }
         do {
-            try inbox.add(SharedClip(text: text, destination: destination, position: position, createdAt: now))
+            try inbox.add(SharedClip(text: text, images: images, destination: destination, position: position, createdAt: now))
             errorMessage = nil
             return true
         } catch {

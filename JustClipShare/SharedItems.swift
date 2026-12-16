@@ -4,10 +4,22 @@ import JustClipDomain
 import JustClipPresentation
 import LinkPresentation
 import SwiftUI
+import UniformTypeIdentifiers
+#if os(iOS)
+import UIKit
+private typealias PlatformImage = UIImage
+#else
+import AppKit
+private typealias PlatformImage = NSImage
+#endif
 
-/// Reads what another app shared into clip text. Used by the iOS and Mac share sheets.
+/// Reads what another app shared into clip text and pictures. Used by the iOS and Mac
+/// share sheets.
 @MainActor
 enum SharedItems {
+    /// The most pictures one share takes (matches the Info.plist activation rule).
+    static let maxImages = 10
+
     /// Text and/or a web link from the share sheet, as clip text.
     static func clipText(from context: NSExtensionContext?) async -> String {
         let items = context?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
@@ -19,7 +31,9 @@ enum SharedItems {
             if title == nil, let content = item.attributedContentText?.string, !content.isEmpty {
                 title = content
             }
-            for provider in item.attachments ?? [] {
+            // Pictures are read by `images(from:)`. (A photo can also offer its file URL,
+            // which would otherwise take the place of a web link.)
+            for provider in item.attachments ?? [] where !isImage(provider) {
                 if url == nil, let loaded = await load(NSURL.self, from: provider) {
                     url = loaded as URL
                 } else if text == nil, let loaded = await load(NSString.self, from: provider) {
@@ -35,6 +49,59 @@ enum SharedItems {
             title = await fetchTitle(for: url)
         }
         return SharedContent.clipText(text: text, url: url, title: title)
+    }
+
+    /// True if any shared item is a picture, so the sheet can show it's loading them.
+    static func hasImages(in context: NSExtensionContext?) -> Bool {
+        providers(in: context).contains(where: isImage)
+    }
+
+    /// Shared pictures, resized and encoded for storage, in the order they were shared.
+    /// One that can't be read is skipped.
+    static func images(from context: NSExtensionContext?) async -> [SharedImage] {
+        var images: [SharedImage] = []
+        for provider in providers(in: context) {
+            guard images.count < maxImages else { break }
+            guard let data = await imageData(from: provider) else { continue }
+            // Off the main thread: resizing a big photo takes a moment.
+            let normalized = await Task.detached(priority: .userInitiated) {
+                ImageNormalizer.normalize(data)
+            }.value
+            if let normalized {
+                images.append(SharedImage(data: normalized.data, pixelWidth: normalized.pixelWidth, pixelHeight: normalized.pixelHeight))
+            }
+        }
+        return images
+    }
+
+    private static func providers(in context: NSExtensionContext?) -> [NSItemProvider] {
+        let items = context?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
+        return items.flatMap { $0.attachments ?? [] }
+    }
+
+    private static func isImage(_ provider: NSItemProvider) -> Bool {
+        provider.hasItemConformingToTypeIdentifier(UTType.image.identifier)
+            || provider.canLoadObject(ofClass: PlatformImage.self)
+    }
+
+    /// The picture's file data, or (for an image that only exists in memory, like a
+    /// marked-up screenshot) the image object encoded as PNG/TIFF.
+    private static func imageData(from provider: NSItemProvider) async -> Data? {
+        guard isImage(provider) else { return nil }
+        if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+            let data: Data? = await withCheckedContinuation { continuation in
+                _ = provider.loadDataRepresentation(for: .image) { data, _ in
+                    continuation.resume(returning: data)
+                }
+            }
+            if let data { return data }
+        }
+        guard let image = await load(PlatformImage.self, from: provider) else { return nil }
+        #if os(iOS)
+        return image.pngData()
+        #else
+        return image.tiffRepresentation
+        #endif
     }
 
     /// The web page's title, or nil if it can't be fetched within a few seconds.
@@ -74,9 +141,14 @@ enum ShareSheet {
         let viewModel = ShareViewModel(text: "", inbox: inbox, lastPageID: lastPageID)
         // The sheet shows right away; the clip fills in once the shared items have loaded,
         // so a slow (or failed) load never leaves an empty sheet.
+        viewModel.isLoadingImages = SharedItems.hasImages(in: context)
         Task {
             let text = await SharedItems.clipText(from: context)
             if viewModel.text.isEmpty { viewModel.text = text }
+            if viewModel.isLoadingImages {
+                viewModel.images = await SharedItems.images(from: context)
+                viewModel.isLoadingImages = false
+            }
         }
         return AnyView(ShareView(
             viewModel: viewModel,

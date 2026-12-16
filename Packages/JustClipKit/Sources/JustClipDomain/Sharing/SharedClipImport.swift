@@ -13,7 +13,7 @@ public enum SharedClipImport {
     public static func run(inbox: any ShareInbox, repository: any PageRepository, now: Date = .now) throws -> Int {
         var imported = 0
         for clip in try inbox.pending() {
-            let text = clip.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = clip.markdown
             guard !text.isEmpty else {
                 try inbox.remove(id: clip.id)
                 continue
@@ -30,6 +30,17 @@ public enum SharedClipImport {
             }
 
             try repository.save(page)
+            // Images need their page stored first.
+            for shared in clip.images {
+                try repository.save(PageImage(
+                    id: shared.id,
+                    pageID: page.id,
+                    data: shared.data,
+                    pixelWidth: shared.pixelWidth,
+                    pixelHeight: shared.pixelHeight,
+                    modifiedAt: now
+                ))
+            }
             let adoption = try DrawingCopies.copyBorrowedDrawings(in: page.body, pageID: page.id, repository: repository)
             if adoption.body != page.body {
                 page.body = adoption.body
