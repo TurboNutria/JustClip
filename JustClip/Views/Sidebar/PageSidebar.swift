@@ -5,24 +5,46 @@ import SwiftUI
 struct PageSidebar: View {
     @Environment(\.notebook) private var notebook
     @State private var showsSettings = false
+    @FocusState private var isSearchFocused: Bool
     @Bindable var viewModel: PageListViewModel
     let usesSidebar: Bool
+    /// Set by the "Search Pages" command (⌥⌘F) to put the cursor in the search field.
+    @Binding var searchRequested: Bool
 
     var body: some View {
         List(selection: $viewModel.selection) {
-            ForEach(viewModel.pages) { page in
-                PageRow(page: page, drawing: { viewModel.drawing(id: $0) }, image: { viewModel.image(id: $0) })
-                    .tag(page.id)
-                    .listRowBackground(Color.clear)
-                    // Selection highlights in the page's own colour, not the app blue.
-                    .listItemTint(page.displayColor.color)
+            if viewModel.isSearching {
+                let terms = PageSearch.terms(in: viewModel.searchQuery)
+                ForEach(viewModel.searchResults) { result in
+                    row(for: result.page, match: PageRow.Match(terms: terms, snippet: result.snippet))
+                }
+                // Reordering only makes sense in the full list.
+                .onDelete { offsets in
+                    viewModel.delete(ids: offsets.map { viewModel.searchResults[$0].id })
+                }
+            } else {
+                ForEach(viewModel.pages) { page in
+                    row(for: page, match: nil)
+                }
+                .onDelete { offsets in
+                    viewModel.delete(ids: offsets.map { viewModel.pages[$0].id })
+                }
+                .onMove { source, destination in
+                    viewModel.move(fromOffsets: source, toOffset: destination)
+                }
             }
-            .onDelete { offsets in
-                viewModel.delete(ids: offsets.map { viewModel.pages[$0].id })
+        }
+        .overlay {
+            if viewModel.isSearching, viewModel.searchResults.isEmpty {
+                ContentUnavailableView.search(text: viewModel.searchQuery)
             }
-            .onMove { source, destination in
-                viewModel.move(fromOffsets: source, toOffset: destination)
-            }
+        }
+        .searchable(text: $viewModel.searchQuery, placement: .sidebar, prompt: "Search Pages")
+        .searchFocused($isSearchFocused)
+        .onChange(of: searchRequested) { _, requested in
+            guard requested else { return }
+            isSearchFocused = true
+            searchRequested = false
         }
         .scrollContentBackground(.hidden)
         .background((usesSidebar ? notebook.sidebarBackground : notebook.background).ignoresSafeArea())
@@ -80,6 +102,14 @@ struct PageSidebar: View {
         #if os(macOS)
         .navigationSplitViewColumnWidth(min: 220, ideal: 260)
         #endif
+    }
+
+    private func row(for page: Page, match: PageRow.Match?) -> some View {
+        PageRow(page: page, drawing: { viewModel.drawing(id: $0) }, image: { viewModel.image(id: $0) }, match: match)
+            .tag(page.id)
+            .listRowBackground(Color.clear)
+            // Selection highlights in the page's own colour, not the app blue.
+            .listItemTint(page.displayColor.color)
     }
 
     private var pageCount: String {

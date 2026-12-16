@@ -289,6 +289,45 @@ struct QuickAddViewModelTests {
 
 
 @MainActor
+@Suite("Search")
+struct SearchViewModelTests {
+    @Test("The sidebar filters as the query changes and follows store changes")
+    func sidebar() throws {
+        let repository = InMemoryPageRepository(pages: [Page(body: "Groceries\nmilk", sortKey: 1), Page(body: "Ideas", sortKey: 2)])
+        let viewModel = PageListViewModel(repository: repository)
+        viewModel.launch()
+        #expect(!viewModel.isSearching)
+
+        viewModel.searchQuery = "milk"
+        #expect(viewModel.isSearching)
+        #expect(viewModel.searchResults.map(\.page.title) == ["Groceries"])
+
+        try repository.save(Page(body: "Milk frother", sortKey: 3))
+        viewModel.reload()
+        #expect(viewModel.searchResults.map(\.page.title) == ["Milk frother", "Groceries"])
+    }
+
+    @Test("+ ends the search so the new page shows")
+    func newPageEndsSearch() {
+        let viewModel = PageListViewModel(repository: InMemoryPageRepository(pages: [Page(body: "Groceries")]))
+        viewModel.launch()
+        viewModel.searchQuery = "gro"
+        let id = viewModel.createPage()
+        #expect(viewModel.searchQuery.isEmpty)
+        #expect(viewModel.selection == id)
+    }
+
+    @Test("Quick add searches the pages it loaded")
+    func quickAdd() {
+        let viewModel = QuickAddViewModel(repository: InMemoryPageRepository(pages: [Page(body: "Groceries"), Page(body: "Ideas")]))
+        viewModel.searchQuery = "idea"
+        #expect(viewModel.searchResults.isEmpty) // not loaded yet
+        viewModel.reload()
+        #expect(viewModel.searchResults.map(\.page.title) == ["Ideas"])
+    }
+}
+
+@MainActor
 @Suite("ShareViewModel")
 struct ShareViewModelTests {
     let pages = [PageSummary(id: UUID(), title: "Reading"), PageSummary(id: UUID(), title: "Groceries")]

@@ -2,7 +2,8 @@ import Foundation
 import JustClipDomain
 import Observation
 
-/// Drives the sidebar: the list of pages, selection, the + button, reordering and deleting.
+/// Drives the sidebar: the list of pages, search, selection, the + button, reordering
+/// and deleting.
 ///
 /// A page made with + (or on first launch) is a *draft*: it shows in the list and
 /// can be selected, but isn't saved until something is typed in it. That way a fresh
@@ -12,6 +13,11 @@ public final class PageListViewModel {
     /// Saved pages, plus the draft (if any) at the end.
     public private(set) var pages: [Page] = []
     public var selection: Page.ID?
+    /// The sidebar's search field. While it has words, the list shows ``searchResults``.
+    public var searchQuery = "" {
+        didSet { updateSearchResults() }
+    }
+    public private(set) var searchResults: [PageSearch.Result] = []
     public private(set) var errorMessage: String?
 
     private var draft: Page?
@@ -53,6 +59,7 @@ public final class PageListViewModel {
                 self.draft = nil
             }
             pages = stored + (draft.map { [$0] } ?? [])
+            updateSearchResults()
             if let selection, !pages.contains(where: { $0.id == selection }) {
                 self.selection = nil
             }
@@ -62,9 +69,19 @@ public final class PageListViewModel {
         }
     }
 
+    public var isSearching: Bool {
+        !PageSearch.terms(in: searchQuery).isEmpty
+    }
+
+    private func updateSearchResults() {
+        searchResults = PageSearch.results(for: searchQuery, in: pages)
+    }
+
     /// The + button. Selects the new page; the editor should take focus.
+    /// Ends a search, so the new page is in view.
     @discardableResult
     public func createPage() -> Page.ID {
+        if !searchQuery.isEmpty { searchQuery = "" }
         if let draft {
             selection = draft.id
             return draft.id

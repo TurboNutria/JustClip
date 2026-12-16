@@ -8,6 +8,13 @@ struct PageRow: View {
     let page: Page
     var drawing: (UUID) -> Drawing? = { _ in nil }
     var image: (UUID) -> PageImage? = { _ in nil }
+    /// While searching: the query's words, highlighted, and the line that matched.
+    var match: Match?
+
+    struct Match {
+        let terms: [String]
+        let snippet: String?
+    }
 
     private var overview: PageOverview { PageOverview.of(page.body) }
     private var tint: Color { page.displayColor.color }
@@ -18,7 +25,7 @@ struct PageRow: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(page.title)
+                    Text(highlighted(page.title))
                         .font(.system(.headline, design: .serif))
                         .foregroundStyle(page.isBlank ? notebook.ink.opacity(0.7) : notebook.ink)
                         .lineLimit(1)
@@ -38,8 +45,25 @@ struct PageRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func highlighted(_ text: String) -> AttributedString {
+        guard let match else { return AttributedString(text) }
+        return SearchHighlight.attributed(text, terms: match.terms, color: tint)
+    }
+
     @ViewBuilder
     private var detail: some View {
+        if let snippet = match?.snippet {
+            Text(highlighted(snippet))
+                .font(.subheadline)
+                .foregroundStyle(notebook.ink.opacity(0.7))
+                .lineLimit(2)
+        } else {
+            overviewDetail
+        }
+    }
+
+    @ViewBuilder
+    private var overviewDetail: some View {
         switch overview.kind {
         case .checklist(let done, let total):
             Text("\(done) of \(total) done")
@@ -73,6 +97,18 @@ struct PageRow: View {
                     .foregroundStyle(notebook.ink.opacity(0.7))
             }
         }
+    }
+}
+
+/// Marks a search's words in a row, with a wash of the page's colour.
+enum SearchHighlight {
+    static func attributed(_ text: String, terms: [String], color: Color) -> AttributedString {
+        var attributed = AttributedString(text)
+        for range in PageSearch.matchRanges(of: terms, in: text) {
+            guard let attributedRange = Range(range, in: attributed) else { continue }
+            attributed[attributedRange].backgroundColor = color.opacity(0.25)
+        }
+        return attributed
     }
 }
 

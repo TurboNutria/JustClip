@@ -57,14 +57,32 @@ final class AppDependencies {
 
     private func startMenuBar() {
         guard menuBar == nil else { return }
-        menuBar = MenuBarController(repository: repository, settings: settings) { [weak self] in
-            NSApp.activate()
-            if let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
-                window.makeKeyAndOrderFront(nil)
-            } else {
-                self?.openMainWindow()
-            }
+        menuBar = MenuBarController(
+            repository: repository,
+            settings: settings,
+            openMainWindow: { [weak self] in self?.bringMainWindowForward() },
+            openPage: { [weak self] id in self?.showPage(id) }
+        )
+    }
+
+    private func bringMainWindowForward() {
+        NSApp.activate()
+        if let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            openMainWindow()
         }
+    }
+
+    /// A page picked in the menu bar search: select it and show the window.
+    private func showPage(_ pageID: Page.ID) {
+        pageList.reload()
+        // A sidebar search that would hide the page ends, so its row is in view.
+        if pageList.isSearching, !pageList.searchResults.contains(where: { $0.id == pageID }) {
+            pageList.searchQuery = ""
+        }
+        pageList.selection = pageID
+        bringMainWindowForward()
     }
     #endif
 

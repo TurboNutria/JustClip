@@ -13,15 +13,22 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
     private let repository: any PageRepository
     private let settings: AppSettings
     private let openMainWindow: () -> Void
+    private let openPage: (Page.ID) -> Void
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let popover = NSPopover()
     private var hotKey: GlobalHotKey?
     private var settingsObservation: Task<Void, Never>?
 
-    init(repository: any PageRepository, settings: AppSettings, openMainWindow: @escaping () -> Void) {
+    init(
+        repository: any PageRepository,
+        settings: AppSettings,
+        openMainWindow: @escaping () -> Void,
+        openPage: @escaping (Page.ID) -> Void
+    ) {
         self.repository = repository
         self.settings = settings
         self.openMainWindow = openMainWindow
+        self.openPage = openPage
         super.init()
 
         if let button = statusItem.button {
@@ -70,6 +77,10 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                 onOpenApp: { [weak self] in
                     self?.close()
                     self?.openMainWindow()
+                },
+                onOpenPage: { [weak self] id in
+                    self?.close()
+                    self?.openPage(id)
                 }
             )
         )
