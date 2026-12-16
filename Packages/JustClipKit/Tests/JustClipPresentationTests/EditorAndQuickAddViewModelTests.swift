@@ -322,4 +322,23 @@ struct ShareViewModelTests {
         #expect(!viewModel.add())
         #expect(try inbox.pending().isEmpty)
     }
+
+    @Test("A clip of only pictures can be added once they've loaded; removed ones stay out")
+    func images() throws {
+        let inbox = InMemoryShareInbox()
+        let viewModel = ShareViewModel(text: "", inbox: inbox, lastPageID: nil)
+        viewModel.isLoadingImages = true
+        #expect(!viewModel.canAdd)
+
+        let kept = SharedImage(data: Data([1]), pixelWidth: 1, pixelHeight: 1)
+        let dropped = SharedImage(data: Data([2]), pixelWidth: 1, pixelHeight: 1)
+        viewModel.images = [kept, dropped]
+        viewModel.isLoadingImages = false
+        viewModel.removeImage(id: dropped.id)
+        #expect(viewModel.add())
+        #expect(try inbox.pending().first?.images == [kept])
+
+        viewModel.removeImage(id: kept.id)
+        #expect(!viewModel.canAdd)
+    }
 }

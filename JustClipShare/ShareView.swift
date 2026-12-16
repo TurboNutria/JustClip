@@ -1,3 +1,4 @@
+import ImageIO
 import JustClipDomain
 import JustClipPresentation
 import SwiftUI
@@ -48,11 +49,56 @@ struct ShareView: View {
         if viewModel.add() { onAdded() }
     }
 
+    private var hasImages: Bool {
+        viewModel.isLoadingImages || !viewModel.images.isEmpty
+    }
+
+    /// The shared pictures, each with a button to leave it out.
+    private var imageStrip: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                if viewModel.isLoadingImages {
+                    ProgressView()
+                        .frame(width: 84, height: 84)
+                        .accessibilityLabel("Loading pictures")
+                }
+                ForEach(Array(viewModel.images.enumerated()), id: \.element.id) { index, image in
+                    SharedImageThumbnail(data: image.data)
+                        .frame(width: 84, height: 84)
+                        .clipShape(.rect(cornerRadius: 10))
+                        .overlay(alignment: .topTrailing) {
+                            Button {
+                                withAnimation { viewModel.removeImage(id: image.id) }
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .symbolRenderingMode(.palette)
+                                    .foregroundStyle(.white, .black.opacity(0.6))
+                                    .font(.title3)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(4)
+                            .accessibilityLabel("Remove picture \(index + 1)")
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Picture \(index + 1)")
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+    }
+
     private var form: some View {
             Form {
                 Section {
-                    TextField("Clip", text: $viewModel.text, axis: .vertical)
-                        .lineLimit(3...10)
+                    TextField(hasImages ? "Note" : "Clip", text: $viewModel.text, axis: .vertical)
+                        .lineLimit(hasImages ? 1...6 : 3...10)
+                }
+
+                if hasImages {
+                    Section {
+                        imageStrip
+                    }
                 }
 
                 Section("Add to") {
@@ -79,6 +125,38 @@ struct ShareView: View {
                 }
             }
             .formStyle(.grouped)
+    }
+}
+
+/// A small preview of a shared picture, decoded at thumbnail size so ten photos
+/// don't use up the share extension's memory.
+private struct SharedImageThumbnail: View {
+    let data: Data
+    @State private var image: CGImage?
+
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.quaternary)
+            if let image {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .scaledToFill()
+            }
+        }
+        .task(id: data) {
+            let data = data
+            image = await Task.detached { Self.thumbnail(of: data) }.value
+        }
+    }
+
+    nonisolated private static func thumbnail(of data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 256,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }
 
