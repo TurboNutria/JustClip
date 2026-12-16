@@ -4,7 +4,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct EditorScreen: View {
-    @Environment(\.notebook) private var notebook
     @State private var viewModel: EditorViewModel
     @State private var editingDrawing: Drawing?
     @State private var addingLink = false
@@ -33,7 +32,6 @@ struct EditorScreen: View {
             #endif
         }
             .ignoresSafeArea(.container, edges: .bottom)
-            .background(notebook.background.ignoresSafeArea())
             #if os(macOS)
             .navigationTitle(viewModel.page.isBlank ? "" : viewModel.title)
             #else
