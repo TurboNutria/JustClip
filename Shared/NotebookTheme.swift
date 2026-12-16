@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The notebook look: paper, sidebar and ink colours. Shared by the app and the widgets.
 enum NotebookTheme: String, CaseIterable {
     case automatic, parchment, sage, dusk, midnight
 
@@ -30,6 +31,14 @@ enum NotebookTheme: String, CaseIterable {
         case .midnight: NotebookPalette(paper: 0x172231, sidebar: 0x0D1622, ink: 0xDBE9FB)
         }
     }
+}
+
+extension NotebookTheme {
+    /// Where the app keeps the chosen theme (`@AppStorage`).
+    static let storageKey = "notebookTheme"
+    /// The app copies the choice into the App Group's defaults under this key, so the
+    /// widgets can follow it.
+    static let sharedKey = "widget.notebookTheme"
 }
 
 struct NotebookPalette {

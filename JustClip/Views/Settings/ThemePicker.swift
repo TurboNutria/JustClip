@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ThemePicker: View {
-    @AppStorage("notebookTheme") private var theme = NotebookTheme.automatic
+    @AppStorage(NotebookTheme.storageKey) private var theme = NotebookTheme.automatic
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {

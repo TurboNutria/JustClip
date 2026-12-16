@@ -78,3 +78,19 @@ struct FileShareInboxTests {
         #expect(try inbox.pageDirectory() == pages)
     }
 }
+
+@Suite("FileWidgetPageStore")
+struct FileWidgetPageStoreTests {
+    @Test("Pages round-trip, and saving the same pages again reports no change")
+    func roundTrip() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "WidgetStore-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = FileWidgetPageStore(directory: directory)
+        #expect(store.load().isEmpty)
+
+        let pages = [WidgetPage(page: Page(body: "Groceries\n- [ ] milk"))]
+        #expect(try store.save(pages))
+        #expect(store.load() == pages)
+        #expect(try !store.save(pages))
+    }
+}
