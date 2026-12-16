@@ -3,6 +3,7 @@ import JustClipDomain
 import JustClipPresentation
 import OSLog
 import SwiftData
+import WidgetKit
 #if os(macOS)
 import AppKit
 #endif
@@ -16,6 +17,8 @@ final class AppDependencies {
     /// Clips from the share extension (iOS). Nil when the App Group isn't available.
     private let shareInbox: (any ShareInbox)?
     private let spotlight: SpotlightIndexer
+    /// The pages the widgets show. Nil when the App Group isn't available.
+    private let widgetPages = FileWidgetPageStore.appGroup()
 
     #if os(macOS)
     /// Set once the main window appears (see `JustClipApp`).
@@ -35,6 +38,7 @@ final class AppDependencies {
         spotlight.start()
         cleanUpDrawings()
         keepShareDirectoryCurrent()
+        keepWidgetsCurrent()
         #if os(macOS)
         // The Mac app usually keeps running (menu bar), so import as soon as a clip lands
         // instead of waiting to come to the front.
@@ -139,6 +143,40 @@ final class AppDependencies {
                 Self.saveDirectory(of: repository, to: shareInbox)
             }
         }
+    }
+
+    /// Writes what the widgets show, now and shortly after every change (typing saves
+    /// often), and reloads them when it changed.
+    private func keepWidgetsCurrent() {
+        guard let widgetPages else { return }
+        let repository = repository
+        Task { @MainActor in
+            Self.saveWidgetPages(of: repository, to: widgetPages)
+            var pending: Task<Void, Never>?
+            for await _ in repository.changes() {
+                pending?.cancel()
+                pending = Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    guard !Task.isCancelled else { return }
+                    Self.saveWidgetPages(of: repository, to: widgetPages)
+                }
+            }
+        }
+    }
+
+    private static func saveWidgetPages(of repository: any PageRepository, to store: any WidgetPageStore) {
+        guard let pages = try? repository.pages() else { return }
+        if (try? store.save(WidgetPages.snapshot(of: pages))) == true {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+    }
+
+    /// The widgets use the notebook theme picked in Settings.
+    func shareThemeWithWidgets(_ theme: NotebookTheme) {
+        guard let defaults = UserDefaults(suiteName: FileShareInbox.appGroupID),
+              defaults.string(forKey: NotebookTheme.sharedKey) != theme.rawValue else { return }
+        defaults.set(theme.rawValue, forKey: NotebookTheme.sharedKey)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private static func saveDirectory(of repository: any PageRepository, to inbox: any ShareInbox) {

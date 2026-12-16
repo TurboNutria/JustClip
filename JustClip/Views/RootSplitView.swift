@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Sidebar of pages + editor. On iPhone the split view collapses into a push stack by itself.
 struct RootSplitView: View {
-    @AppStorage("notebookTheme") private var theme = NotebookTheme.automatic
+    @AppStorage(NotebookTheme.storageKey) private var theme = NotebookTheme.automatic
     @Environment(\.colorScheme) private var scheme
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass

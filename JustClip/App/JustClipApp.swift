@@ -7,6 +7,7 @@ import SwiftUI
 struct JustClipApp: App {
     @State private var dependencies: AppDependencies
     @State private var searchRequested = false
+    @AppStorage(NotebookTheme.storageKey) private var theme = NotebookTheme.automatic
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -23,6 +24,17 @@ struct JustClipApp: App {
                 #if os(macOS)
                 .background(OpenWindowCapture { dependencies.openMainWindow = $0 })
                 #endif
+                // Taps on widgets.
+                .onOpenURL { url in
+                    switch AppLink(url: url) {
+                    case .page(let id): dependencies.show(pageID: id)
+                    case .newPage: dependencies.startNewPage()
+                    case nil: break
+                    }
+                }
+        }
+        .onChange(of: theme, initial: true) { _, theme in
+            dependencies.shareThemeWithWidgets(theme)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             // Clips shared from other apps wait in the App Group until the app is in front.

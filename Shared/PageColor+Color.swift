@@ -3,9 +3,13 @@ import SwiftUI
 
 #if os(iOS)
 import UIKit
+typealias PlatformColor = UIColor
 #else
 import AppKit
+typealias PlatformColor = NSColor
 #endif
+
+// Shared by the app and the widgets (the Shared folder belongs to both targets).
 
 extension PageColor {
     /// System colours, so every page colour adapts to light and dark mode by itself.

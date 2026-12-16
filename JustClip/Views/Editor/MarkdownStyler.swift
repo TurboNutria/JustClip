@@ -3,13 +3,11 @@ import JustClipDomain
 #if os(iOS)
 import UIKit
 typealias PlatformFont = UIFont
-typealias PlatformColor = UIColor
 typealias PlatformImage = UIImage
 typealias TextStorageEditActions = NSTextStorage.EditActions
 #else
 import AppKit
 typealias PlatformFont = NSFont
-typealias PlatformColor = NSColor
 typealias PlatformImage = NSImage
 typealias TextStorageEditActions = NSTextStorageEditActions
 #endif
