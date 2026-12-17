@@ -5,7 +5,9 @@ import UniformTypeIdentifiers
 
 struct EditorScreen: View {
     @State private var viewModel: EditorViewModel
-    @State private var editingDrawing: Drawing?
+    #if os(iOS)
+    @State private var editingDrawing: ExpandedDrawing?
+    #endif
     @State private var addingLink = false
     @State private var linkLabel = ""
     @State private var linkAddress = ""
@@ -26,11 +28,7 @@ struct EditorScreen: View {
     }
 
     var body: some View {
-        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus, editsDrawingsInline: editsDrawingsInline) { id in
-            #if os(iOS)
-            editingDrawing = viewModel.editableDrawing(id: id)
-            #endif
-        }
+        editor
             .ignoresSafeArea(.container, edges: .bottom)
             #if os(macOS)
             .navigationTitle(viewModel.page.isBlank ? "" : viewModel.title)
@@ -54,8 +52,8 @@ struct EditorScreen: View {
                 }
             }
             #if os(iOS)
-            .sheet(item: $editingDrawing) { drawing in
-                DrawingSheet(drawing: drawing) { viewModel.save($0) }
+            .fullScreenCover(item: $editingDrawing) { expanded in
+                DrawingSheet(expanded) { viewModel.save($0) }
             }
             #endif
     }
@@ -109,12 +107,14 @@ struct EditorScreen: View {
         }
     }
 
-    /// iPad edits drawings in place; iPhone (no Pencil, small screen) uses a full-screen sheet.
-    private var editsDrawingsInline: Bool {
+    @ViewBuilder
+    private var editor: some View {
         #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .pad
+        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus) { expanded in
+            editingDrawing = expanded
+        }
         #else
-        false
+        MarkdownTextView(viewModel: viewModel, autoFocus: autoFocus)
         #endif
     }
 
@@ -258,12 +258,7 @@ struct EditorScreen: View {
         Button("Checklist", systemImage: "checklist") { viewModel.apply(.checkbox) }
         #if os(iOS)
         Button("Drawing", systemImage: "pencil.tip.crop.circle.badge.plus") {
-            guard let drawing = viewModel.insertDrawing() else { return }
-            if editsDrawingsInline {
-                viewModel.activeDrawingID = drawing.id
-            } else {
-                editingDrawing = drawing
-            }
+            viewModel.insertDrawing()
         }
         #endif
     }

@@ -9,25 +9,40 @@ import UIKit
 /// - Positions each canvas from the drawing paragraph's layout fragment.
 /// - Saves strokes (debounced) and heights back through the ViewModel.
 /// - Follows `EditorViewModel.activeDrawingID`: the active block gets the tool picker.
-/// - On iPad, keeps a "blank" Pencil-only canvas in the empty space below the text.
+/// - Keeps a "blank" Pencil-only canvas in the empty space below the text.
 ///   The first stroke there turns it into a new drawing, so that stroke isn't lost.
 @MainActor
-final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
+final class InlineDrawingController: NSObject, PKCanvasViewDelegate, UIScribbleInteractionDelegate {
     private weak var textView: UITextView?
     private let viewModel: EditorViewModel
     private let toolPicker = PKToolPicker()
-    private let startsDrawingsInBlankSpace: Bool
+    var onExpand: (ExpandedDrawing) -> Void = { _ in }
 
     private var blocks: [UUID: InlineDrawingView] = [:]
     private var blank: InlineDrawingView?
     private var pendingSaves: [UUID: Task<Void, Never>] = [:]
     private var isLoadingStrokes = false
 
-    init(textView: UITextView, viewModel: EditorViewModel, startsDrawingsInBlankSpace: Bool) {
+    init(textView: UITextView, viewModel: EditorViewModel) {
         self.textView = textView
         self.viewModel = viewModel
-        self.startsDrawingsInBlankSpace = startsDrawingsInBlankSpace
         super.init()
+        // Each page gets a new controller. Don't restore another page's eraser
+        // before the first Pencil stroke can turn blank space into a drawing.
+        toolPicker.stateAutosaveName = nil
+        if let pen = toolPicker.toolItems.first(where: { ($0 as? PKToolPickerInkingItem)?.inkingTool.inkType == .pen }) {
+            toolPicker.selectedToolItem = pen
+        }
+        textView.addInteraction(UIScribbleInteraction(delegate: self))
+    }
+
+    // Scribble can claim Pencil strokes for a nearby text line before PencilKit
+    // sees them. Reserve even idle and blank canvases, including the first stroke.
+    func scribbleInteraction(_ interaction: UIScribbleInteraction, shouldBeginAt location: CGPoint) -> Bool {
+        guard let textView, interaction.view === textView else { return false }
+        // The location and the blocks' frames are both in text view coordinates.
+        if blank?.frame.contains(location) == true { return false }
+        return !blocks.values.contains { $0.frame.contains(location) }
     }
 
     // MARK: - Layout
@@ -67,7 +82,7 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
     }
 
     private func layoutBlankCanvas(below top: CGFloat) {
-        guard startsDrawingsInBlankSpace, let textView else { return }
+        guard let textView else { return }
         let blank = self.blank ?? makeBlankCanvas()
         let y = top + 12
         let height = max(textView.bounds.height - y - textView.textContainerInset.bottom, Self.blankMinimumHeight)
@@ -93,6 +108,7 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
             if isActive {
                 toolPicker.setVisible(true, forFirstResponder: block.canvas)
                 block.canvas.becomeFirstResponder()
+                textView?.scrollRectToVisible(block.frame, animated: true)
             } else {
                 block.canvas.resignFirstResponder()
                 saveNow(blockID)
@@ -100,9 +116,16 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
         }
     }
 
+    /// Leaving the page can tear down the canvases before the debounce fires.
+    func flushPendingSaves() {
+        for id in Array(pendingSaves.keys) {
+            saveNow(id)
+        }
+    }
+
     // MARK: - Syncing with the store
 
-    /// Picks up strokes and heights saved elsewhere (another device, the iPhone sheet).
+    /// Picks up strokes and heights saved elsewhere (another device, the expanded canvas).
     /// Skips the block being drawn in, so a sync never yanks strokes from under the Pencil.
     func reloadFromStore() {
         for (id, block) in blocks where !block.isActive && pendingSaves[id] == nil {
@@ -144,12 +167,27 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate {
     }
 
     private func configure(_ block: InlineDrawingView) {
+        block.canvas.addInteraction(UIScribbleInteraction(delegate: self))
         block.canvas.delegate = self
+        // The blank canvas accepts strokes before the palette is visible.
+        if let ink = toolPicker.selectedToolItem as? PKToolPickerInkingItem {
+            block.canvas.tool = ink.inkingTool
+        }
         toolPicker.addObserver(block.canvas)
         textView?.addSubview(block)
+        // Give ink priority over page scrolling only for touches the canvas accepts.
+        textView?.panGestureRecognizer.require(toFail: block.canvas.drawingGestureRecognizer)
     }
 
     private func bind(_ block: InlineDrawingView, to id: UUID) {
+        block.canvas.accessibilityLabel = String(localized: "Drawing")
+        block.onExpand = { [weak self] in
+            guard let self else { return }
+            // Commit pending strokes before the expanded editor reads the record.
+            self.setActive(nil)
+            self.viewModel.activeDrawingID = nil
+            self.onExpand(ExpandedDrawing(drawing: self.viewModel.editableDrawing(id: id), toolPicker: self.toolPicker))
+        }
         block.onDone = { [weak self] in
             self?.viewModel.activeDrawingID = nil
         }

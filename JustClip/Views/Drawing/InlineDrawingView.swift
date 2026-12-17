@@ -13,10 +13,12 @@ final class InlineDrawingView: UIView {
     static let maximumHeight: CGFloat = 1200
 
     let canvas = PKCanvasView()
+    var onExpand: () -> Void = {}
     var onDone: () -> Void = {}
     /// Called while the height handle moves (`isFinal == false`) and when it's released.
     var onResize: (_ height: CGFloat, _ isFinal: Bool) -> Void = { _, _ in }
 
+    private let expandButton = UIButton(configuration: .glass())
     private let doneButton = UIButton(configuration: .glass())
     private let handle = UIView()
     private var heightAtPanStart: CGFloat = 0
@@ -45,6 +47,11 @@ final class InlineDrawingView: UIView {
         doneButton.configuration = configuration
         doneButton.addAction(UIAction { [weak self] _ in self?.onDone() }, for: .primaryActionTriggered)
         addSubview(doneButton)
+
+        expandButton.configuration?.image = UIImage(systemName: "arrow.up.left.and.arrow.down.right")
+        expandButton.accessibilityLabel = String(localized: "Expand Drawing")
+        expandButton.addAction(UIAction { [weak self] _ in self?.onExpand() }, for: .primaryActionTriggered)
+        addSubview(expandButton)
 
         handle.backgroundColor = .tintColor
         handle.layer.cornerRadius = 3
@@ -76,6 +83,7 @@ final class InlineDrawingView: UIView {
             width: buttonSize.width,
             height: buttonSize.height
         )
+        expandButton.frame = CGRect(x: 8, y: 8, width: 44, height: 44)
         // A thin bar, with a taller invisible hit area for fingers.
         handle.frame = CGRect(x: bounds.midX - 22, y: bounds.maxY - 6, width: 44, height: 6)
     }
@@ -93,6 +101,7 @@ final class InlineDrawingView: UIView {
     private func updateAppearance() {
         layer.borderWidth = isActive ? 1.5 : 0
         backgroundColor = isActive ? UIColor.secondarySystemFill.withAlphaComponent(0.25) : .clear
+        expandButton.isHidden = !isActive
         doneButton.isHidden = !isActive
         handle.isHidden = !isActive
         // Fingers draw only while active (and then the system Pencil-only setting decides).

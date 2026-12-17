@@ -3,12 +3,10 @@ import JustClipDomain
 import PencilKit
 import SwiftUI
 
-/// A PencilKit canvas bound to a drawing's stroke data.
-///
-/// For now drawings are edited in a sheet. The editor milestone moves this canvas
-/// inline into the text view, at the drawing's line.
+/// Expanded editor for an existing inline drawing.
 struct DrawingCanvasView: UIViewRepresentable {
     @Binding var strokeData: Data
+    let picker: PKToolPicker
 
     func makeCoordinator() -> Coordinator { Coordinator(strokeData: $strokeData) }
 
@@ -18,11 +16,8 @@ struct DrawingCanvasView: UIViewRepresentable {
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
         canvas.drawing = (try? PKDrawing(data: strokeData)) ?? PKDrawing()
-        // No Pencil on iPhone, so fingers draw there. On iPad the system
-        // "Only Draw with Apple Pencil" setting decides.
-        canvas.drawingPolicy = UIDevice.current.userInterfaceIdiom == .phone ? .anyInput : .default
+        canvas.drawingPolicy = .default
 
-        let picker = context.coordinator.toolPicker
         picker.addObserver(canvas)
         picker.setVisible(true, forFirstResponder: canvas)
         Task { @MainActor in canvas.becomeFirstResponder() }
@@ -32,7 +27,6 @@ struct DrawingCanvasView: UIViewRepresentable {
     func updateUIView(_ canvas: PKCanvasView, context: Context) {}
 
     final class Coordinator: NSObject, PKCanvasViewDelegate {
-        let toolPicker = PKToolPicker()
         @Binding var strokeData: Data
 
         init(strokeData: Binding<Data>) {
@@ -69,14 +63,23 @@ extension PKDrawing {
     }
 }
 
-/// Full-screen drawing editor, used on iPhone (iPad edits drawings inline).
+/// Keep the same palette when moving between inline and full-screen editing.
+struct ExpandedDrawing: Identifiable {
+    let drawing: Drawing
+    let toolPicker: PKToolPicker
+    var id: UUID { drawing.id }
+}
+
+/// Optional full-screen drawing editor.
 struct DrawingSheet: View {
+    let toolPicker: PKToolPicker
     @State private var drawing: Drawing
     let onSave: (Drawing) -> Void
     @Environment(\.dismiss) private var dismiss
 
-    init(drawing: Drawing, onSave: @escaping (Drawing) -> Void) {
-        _drawing = State(initialValue: drawing)
+    init(_ expanded: ExpandedDrawing, onSave: @escaping (Drawing) -> Void) {
+        toolPicker = expanded.toolPicker
+        _drawing = State(initialValue: expanded.drawing)
         self.onSave = onSave
     }
 
@@ -84,7 +87,7 @@ struct DrawingSheet: View {
         NavigationStack {
             // Strokes are stored at the block's top-left, so the canvas must start
             // below the navigation bar or saved drawings open hidden under the title.
-            DrawingCanvasView(strokeData: $drawing.strokeData)
+            DrawingCanvasView(strokeData: $drawing.strokeData, picker: toolPicker)
                 .ignoresSafeArea(edges: .bottom)
                 .navigationTitle("Drawing")
                 .navigationBarTitleDisplayMode(.inline)
@@ -93,8 +96,9 @@ struct DrawingSheet: View {
                         Button("Done") {
                             // The sheet's canvas is much bigger than the block; store the
                             // strokes in block coordinates so they line up inline.
-                            if let strokes = try? PKDrawing(data: drawing.strokeData) {
-                                let fitted = strokes.fittedToBlock()
+                            if let strokes = try? PKDrawing(data: drawing.strokeData),
+                               strokes.overflows(height: CGFloat(drawing.height)) {
+                                let fitted = strokes.fittedToBlock(minimumHeight: CGFloat(drawing.height))
                                 drawing.strokeData = fitted.drawing.dataRepresentation()
                                 drawing.height = Double(fitted.height)
                             }
