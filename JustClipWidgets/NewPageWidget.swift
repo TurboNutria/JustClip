@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-/// Small widget: tap to open JustClip on a new, empty page.
+/// Small widget: tap to open ScratchClip on a new, empty page.
 struct NewPageWidget: Widget {
     // Stored in people's widget setups: don't change.
     let kind = "NewPageWidget"

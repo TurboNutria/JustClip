@@ -100,7 +100,7 @@ struct PageSidebar: View {
                 viewModel.delete(ids: ids)
             }
         }
-        .navigationTitle("JustClip")
+        .navigationTitle("ScratchClip")
         #if os(iOS)
         .listStyle(.plain)
         .listRowSpacing(0)

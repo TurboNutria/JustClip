@@ -34,13 +34,13 @@ struct MacSettingsView: View {
             }
 
             Section {
-                Toggle("Open JustClip at login", isOn: Binding(
+                Toggle("Open ScratchClip at login", isOn: Binding(
                     get: { opensAtLogin },
                     set: { setOpensAtLogin($0) }
                 ))
                 if loginNeedsApproval {
                     HStack {
-                        Text("Allow JustClip in Login Items to finish.")
+                        Text("Allow ScratchClip in Login Items to finish.")
                             .foregroundStyle(.secondary)
                         Button("Open Login Items…") { SMAppService.openSystemSettingsLoginItems() }
                     }

@@ -3,10 +3,10 @@ import JustClipDomain
 
 // The type names below are stored in people's saved shortcuts: don't rename them.
 
-/// "Add to JustClip": adds text to a page without opening the app, from Shortcuts,
+/// "Add to ScratchClip": adds text to a page without opening the app, from Shortcuts,
 /// Siri, Spotlight or the Action button. With no page chosen, it starts a new one.
 struct AddToJustClipIntent: AppIntent {
-    static let title: LocalizedStringResource = "Add to JustClip"
+    static let title: LocalizedStringResource = "Add to ScratchClip"
     static let description = IntentDescription(
         "Adds text to the bottom or top of a page. Leave Page empty to start a new page with it.",
         categoryName: "Pages"
@@ -48,10 +48,10 @@ struct AddToJustClipIntent: AppIntent {
     }
 }
 
-/// "Open Page": shows a page in JustClip. Also what runs when a page is tapped in Spotlight.
+/// "Open Page": shows a page in ScratchClip. Also what runs when a page is tapped in Spotlight.
 struct OpenPageIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open Page"
-    static let description = IntentDescription("Opens a page in JustClip.", categoryName: "Pages")
+    static let description = IntentDescription("Opens a page in ScratchClip.", categoryName: "Pages")
     static let supportedModes: IntentModes = .foreground
 
     @Parameter(title: "Page")
@@ -66,10 +66,10 @@ struct OpenPageIntent: OpenIntent {
     }
 }
 
-/// "New Page": opens JustClip on a blank page, ready to type. A good fit for the Action button.
+/// "New Page": opens ScratchClip on a blank page, ready to type. A good fit for the Action button.
 struct NewPageIntent: AppIntent {
     static let title: LocalizedStringResource = "New Page"
-    static let description = IntentDescription("Opens JustClip on a new, empty page.", categoryName: "Pages")
+    static let description = IntentDescription("Opens ScratchClip on a new, empty page.", categoryName: "Pages")
     static let supportedModes: IntentModes = .foreground
 
     @Dependency private var dependencies: AppDependencies
@@ -81,7 +81,7 @@ struct NewPageIntent: AppIntent {
     }
 }
 
-/// Where "Add to JustClip" puts the text. Raw values are stored in saved shortcuts:
+/// Where "Add to ScratchClip" puts the text. Raw values are stored in saved shortcuts:
 /// never change them, only add.
 enum ClipPlacement: String, AppEnum {
     case top
@@ -113,7 +113,7 @@ struct JustClipShortcuts: AppShortcutsProvider {
                 "Clip to \(.applicationName)",
                 "Add to \(\.$page) in \(.applicationName)",
             ],
-            shortTitle: "Add to JustClip",
+            shortTitle: "Add to ScratchClip",
             systemImageName: "text.badge.plus"
         )
         AppShortcut(

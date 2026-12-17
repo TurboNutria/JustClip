@@ -46,7 +46,7 @@ struct QuickAddView: View {
             Divider()
 
             HStack {
-                Button("Open JustClip", action: onOpenApp)
+                Button("Open ScratchClip", action: onOpenApp)
                     .keyboardShortcut("o")
                 Spacer()
                 Button(mode == .clip ? "Search Pages" : "Add a Clip") { toggleMode() }
@@ -153,7 +153,7 @@ struct QuickAddView: View {
 
         let terms = PageSearch.terms(in: viewModel.searchQuery)
         if terms.isEmpty {
-            Text("Type to find a page and open it in JustClip.")
+            Text("Type to find a page and open it in ScratchClip.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         } else if viewModel.searchResults.isEmpty {
@@ -229,7 +229,7 @@ private struct SearchResultRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens the page in JustClip")
+        .accessibilityHint("Opens the page in ScratchClip")
     }
 }
 

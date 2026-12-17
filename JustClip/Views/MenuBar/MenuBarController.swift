@@ -32,7 +32,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
         super.init()
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "scissors", accessibilityDescription: "JustClip")
+            button.image = NSImage(systemSymbolName: "scissors", accessibilityDescription: "ScratchClip")
             button.target = self
             button.action = #selector(toggle)
         }
@@ -58,7 +58,7 @@ final class MenuBarController: NSObject, NSPopoverDelegate {
                 } else {
                     settings.isShortcutAvailable = self.hotKey?.register(combo) ?? false
                 }
-                self.statusItem.button?.toolTip = String(localized: "Quick add to JustClip (\(KeyName.display(combo)))")
+                self.statusItem.button?.toolTip = String(localized: "Quick add to ScratchClip (\(KeyName.display(combo)))")
             }
         }
     }
