@@ -9,6 +9,7 @@ public struct MarkdownToken: Equatable, Sendable {
         case heading(level: Int)
         case bold
         case italic
+        case codeBlock(language: String, isFence: Bool)
         case code
         case link(destination: String)
         case bullet
@@ -33,9 +34,8 @@ public struct MarkdownToken: Equatable, Sendable {
 
 /// A small, line-based markdown parser for the live editor.
 ///
-/// It only covers the syntax JustClip renders: headings, bold, italic, inline code,
-/// links, bullets, checkboxes, quotes and drawing lines. It runs on every keystroke,
-/// so it parses only the lines it's asked about.
+/// Fence matching uses the entire note. Inline markup and list parsing only
+/// run on the requested paragraphs outside code blocks.
 public enum MarkdownParser {
 
     /// Parses the full text.
@@ -49,8 +49,16 @@ public enum MarkdownParser {
         let ns = text as NSString
         var tokens: [MarkdownToken] = []
         let paragraphs = ns.paragraphRange(for: range)
+        var blocks = CodeBlock.blocks(in: text)[...]
         ns.enumerateSubstrings(in: paragraphs, options: [.byLines, .substringNotRequired]) { _, lineRange, _, _ in
-            tokens.append(contentsOf: parseLine(ns, lineRange: lineRange))
+            while let first = blocks.first, NSMaxRange(first.range) <= lineRange.location { blocks.removeFirst() }
+            if let block = blocks.first, NSLocationInRange(lineRange.location, block.range) {
+                let isFence = lineRange.location == block.range.location || NSMaxRange(lineRange) == NSMaxRange(block.range)
+                tokens.append(MarkdownToken(kind: .codeBlock(language: block.language, isFence: isFence),
+                                            content: Range(lineRange)!, syntax: []))
+            } else {
+                tokens.append(contentsOf: parseLine(ns, lineRange: lineRange))
+            }
         }
         return tokens
     }
@@ -65,7 +73,7 @@ public enum MarkdownParser {
         for token in tokens {
             for marker in token.syntax { visible.remove(integersIn: marker) }
             switch token.kind {
-            case .code, .link:
+            case .code, .codeBlock, .link:
                 visible.remove(integersIn: token.content)
             default:
                 break

@@ -13,7 +13,7 @@ public enum SharedClipImport {
     public static func run(inbox: any ShareInbox, repository: any PageRepository, now: Date = .now) throws -> Int {
         var imported = 0
         for clip in try inbox.pending() {
-            let text = clip.markdown
+            let text = CodeBlock.wrappedClip(clip.markdown)
             guard !text.isEmpty else {
                 try inbox.remove(id: clip.id)
                 continue

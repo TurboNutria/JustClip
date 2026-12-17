@@ -31,15 +31,15 @@ public enum MarkdownSpeech {
 
     /// The page as it reads on screen: syntax removed, checkboxes as words, drawings named.
     public static func spokenText(of body: String, labels: Labels) -> String {
-        lines(of: body)
-            .map { spokenLine($0.text, labels: labels) }
+        CodeBlock.lines(in: body)
+            .map { $0.literal ? $0.text : spokenLine($0.text, labels: labels) }
             .joined(separator: "\n")
     }
 
     /// Every checklist item in the page, in order.
     public static func checklistItems(in body: String) -> [ChecklistItem] {
-        lines(of: body).compactMap { line in
-            guard let token = MarkdownParser.parse(line.text).first,
+        CodeBlock.lines(in: body).compactMap { line in
+            guard !line.literal, let token = MarkdownParser.parse(line.text).first,
                   case .checkbox(let isChecked) = token.kind else { return nil }
             return ChecklistItem(
                 location: line.range.location,
@@ -59,14 +59,5 @@ public enum MarkdownSpeech {
             return "\(isChecked ? labels.checked : labels.unchecked), \(text)"
         }
         return text
-    }
-
-    private static func lines(of body: String) -> [(text: String, range: NSRange)] {
-        let ns = body as NSString
-        var result: [(text: String, range: NSRange)] = []
-        ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: .byLines) { line, range, _, _ in
-            result.append((line ?? "", range))
-        }
-        return result
     }
 }

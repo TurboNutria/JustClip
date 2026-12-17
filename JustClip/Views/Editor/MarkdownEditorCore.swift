@@ -21,6 +21,11 @@ final class MarkdownEditorCore: NSObject {
 
     let drawingImages: DrawingImageProvider
     private var styler: MarkdownStyler
+    private var blocks: [CodeBlock] = []
+
+    func isInCodeBlock(at location: Int) -> Bool {
+        blocks.contains { NSLocationInRange(location, $0.range) }
+    }
 
     var ink: PlatformColor {
         get { styler.ink }
@@ -102,7 +107,15 @@ extension MarkdownEditorCore: @preconcurrency NSTextStorageDelegate {
     ) {
         // Attribute-only edits are our own styling; restyling them again would loop.
         guard editedMask.contains(.editedCharacters) else { return }
-        styler.style(textStorage, paragraphsIn: editedRange)
+        // A fence edit can change the interpretation of distant paragraphs.
+        let current = CodeBlock.blocks(in: textStorage.string)
+        let changedFences = current.map(\.language) != blocks.map(\.language) || current.contains { block in
+            let inside = editedRange.location >= block.body.location && NSMaxRange(editedRange) <= NSMaxRange(block.body)
+            return !inside && NSIntersectionRange(block.range, editedRange).length > 0
+        }
+        blocks = current
+        let range = changedFences ? NSRange(location: 0, length: textStorage.length) : editedRange
+        styler.style(textStorage, paragraphsIn: range)
     }
 }
 

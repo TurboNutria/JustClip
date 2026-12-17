@@ -19,13 +19,10 @@ public enum DrawingCopies {
 
     /// Every drawing line in `body`, in order.
     public static func occurrences(in body: String) -> [Occurrence] {
-        let ns = body as NSString
-        var result: [Occurrence] = []
-        ns.enumerateSubstrings(in: NSRange(location: 0, length: ns.length), options: .byLines) { line, range, _, _ in
-            guard let line, let id = DrawingReference.drawingID(in: line) else { return }
-            result.append(Occurrence(id: id, range: range))
+        CodeBlock.lines(in: body).compactMap { line in
+            guard !line.literal, let id = DrawingReference.drawingID(in: line.text) else { return nil }
+            return Occurrence(id: id, range: line.range)
         }
-        return result
     }
 
     /// Drawing lines in page `pageID` that must get their own copy:

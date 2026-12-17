@@ -6,6 +6,7 @@ extension EditCommand {
     /// Shown in the Edit menu and the undo HUD: "Undo Bold", "Redo Insert Drawing".
     var undoActionName: String {
         switch self {
+        case .format(.codeBlock): String(localized: "Code Block")
         case .format(.heading): String(localized: "Heading")
         case .format(.link): String(localized: "Add Link")
         case .format(.bold): String(localized: "Bold")

@@ -15,7 +15,7 @@ public enum ClipAdding {
         repository: any PageRepository,
         now: Date = .now
     ) throws -> Page? {
-        let clip = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clip = CodeBlock.wrappedClip(text.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !clip.isEmpty else { return nil }
 
         var page: Page

@@ -128,6 +128,17 @@ struct MarkdownStyler {
                 storage.addAttribute(.foregroundColor, value: accentColor, range: content)
             case .italic:
                 Self.addTrait(.italic, to: content, in: storage)
+            case .codeBlock(let language, let isFence):
+                guard content.length > 0 else { continue }
+                storage.addAttributes([
+                    .font: PlatformFont.monospacedSystemFont(ofSize: Self.bodySize - 2, weight: isFence ? .medium : .regular),
+                    .foregroundColor: isFence ? accentColor : ink,
+                    .backgroundColor: PlatformColor.secondarySystemFill,
+                    .paragraphStyle: Self.paragraphStyle { $0.paragraphSpacing = 0 },
+                ], range: content)
+                if !isFence, language.lowercased() == "json" {
+                    highlightJSON(in: storage, range: content)
+                }
             case .code:
                 storage.addAttributes([
                     .font: PlatformFont.monospacedSystemFont(ofSize: Self.bodySize - 2, weight: .regular),
@@ -156,6 +167,25 @@ struct MarkdownStyler {
                 decorateDrawing(token, id: id, in: storage)
             }
             Self.hide(token.syntax, in: storage)
+        }
+    }
+
+    private static let jsonValue = try! NSRegularExpression(
+        pattern: #"("(?:[^"\\]|\\.)*")(?=\s*:)|"(?:[^"\\]|\\.)*"|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?"#
+    )
+
+    private func highlightJSON(in storage: NSTextStorage, range: NSRange) {
+        let source = storage.string as NSString
+        for match in Self.jsonValue.matches(in: storage.string, range: range) {
+            let color: PlatformColor
+            if match.range(at: 1).location != NSNotFound {
+                color = .systemBlue
+            } else if source.character(at: match.range.location) == 34 {
+                color = ink
+            } else {
+                color = .systemPurple
+            }
+            storage.addAttribute(.foregroundColor, value: color, range: match.range)
         }
     }
 

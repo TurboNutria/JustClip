@@ -82,8 +82,9 @@ public enum PageSearch {
     /// Each line with text, as it reads on the page, followed by its link addresses.
     /// The first one is the title line.
     static func searchableLines(of body: String) -> [String] {
-        body.split(whereSeparator: \.isNewline).compactMap { line -> String? in
-            let line = String(line)
+        CodeBlock.lines(in: body).compactMap { entry -> String? in
+            let line = entry.text
+            if entry.literal { return line.isEmpty ? nil : line }
             guard !ImageReference.isAttachmentLine(line) else { return nil }
             let plain = MarkdownParser.plainText(of: line)
             let links = MarkdownParser.parse(line).compactMap { token -> String? in
