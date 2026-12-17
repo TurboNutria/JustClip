@@ -18,11 +18,9 @@ struct MarkdownTextView: UIViewRepresentable {
     @Environment(\.notebook) private var notebook
     let viewModel: EditorViewModel
     var autoFocus = false
-    /// iPad: drawings are live canvases edited in place. iPhone: tapping one calls `onOpenDrawing`.
-    var editsDrawingsInline = false
-    var onOpenDrawing: (UUID) -> Void = { _ in }
+    var onExpandDrawing: (ExpandedDrawing) -> Void = { _ in }
 
-    func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel, editsDrawingsInline: editsDrawingsInline) }
+    func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel) }
 
     func makeUIView(context: Context) -> UITextView {
         let textView = MarkdownUITextView(usingTextLayoutManager: true)
@@ -38,8 +36,12 @@ struct MarkdownTextView: UIViewRepresentable {
         return textView
     }
 
+    static func dismantleUIView(_ textView: UITextView, coordinator: Coordinator) {
+        coordinator.drawings?.flushPendingSaves()
+    }
+
     func updateUIView(_ textView: UITextView, context: Context) {
-        context.coordinator.onOpenDrawing = onOpenDrawing
+        context.coordinator.onExpandDrawing = onExpandDrawing
         // Reading these registers observation, so SwiftUI calls us when the
         // ViewModel changes them (toolbar commands, iCloud updates, drawing saves).
         context.coordinator.sync(
@@ -55,11 +57,10 @@ struct MarkdownTextView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
         let viewModel: EditorViewModel
         let core: MarkdownEditorCore
-        let editsDrawingsInline: Bool
-        var onOpenDrawing: (UUID) -> Void = { _ in }
+        var onExpandDrawing: (ExpandedDrawing) -> Void = { _ in }
 
         private weak var textView: UITextView?
-        private var drawings: InlineDrawingController?
+        fileprivate var drawings: InlineDrawingController?
         private var previousSelection = NSRange(location: 0, length: 0)
         private var drawingRevision = -1
         private var isAdjusting = false
@@ -67,9 +68,8 @@ struct MarkdownTextView: UIViewRepresentable {
         /// The styler starts with placeholder colours; the first sync always applies the page's.
         private var hasAppliedColors = false
 
-        init(viewModel: EditorViewModel, editsDrawingsInline: Bool) {
+        init(viewModel: EditorViewModel) {
             self.viewModel = viewModel
-            self.editsDrawingsInline = editsDrawingsInline
             // A live canvas shows the strokes on iOS, so no images are rendered here.
             core = MarkdownEditorCore(
                 drawingImages: DrawingImageProvider(rendersImages: false) { [viewModel] in viewModel.drawing(id: $0) },
@@ -84,11 +84,8 @@ struct MarkdownTextView: UIViewRepresentable {
             textView.text = viewModel.text
             drawingRevision = viewModel.drawingRevision
 
-            drawings = InlineDrawingController(
-                textView: textView,
-                viewModel: viewModel,
-                startsDrawingsInBlankSpace: editsDrawingsInline
-            )
+            drawings = InlineDrawingController(textView: textView, viewModel: viewModel)
+            drawings?.onExpand = { [weak self] expanded in self?.onExpandDrawing(expanded) }
             textView.onSizeChange = { [weak self] in
                 self?.updateColumnWidth()
                 self?.scheduleDrawingLayout()
@@ -247,8 +244,12 @@ struct MarkdownTextView: UIViewRepresentable {
         // MARK: Taps on checkboxes and drawings
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            // Buttons inside a drawing block (Done) handle their own taps.
-            if touch.view is UIControl { return false }
+            // Leave taps and short strokes on the active block to PencilKit and its controls.
+            var target = touch.view
+            while let view = target, view !== textView {
+                if view is UIControl || (view as? InlineDrawingView)?.isActive == true { return false }
+                target = view.superview
+            }
             // The Pencil draws on drawings; it shouldn't also count as a tap.
             if touch.type == .pencil { return false }
             let point = touch.location(in: textView)
@@ -323,11 +324,7 @@ struct MarkdownTextView: UIViewRepresentable {
         }
 
         private func openDrawing(_ id: UUID) {
-            if editsDrawingsInline {
-                viewModel.activeDrawingID = id
-            } else {
-                onOpenDrawing(id)
-            }
+            viewModel.activeDrawingID = id
         }
 
         private func hit(at point: CGPoint) -> MarkdownEditorCore.Hit? {
@@ -415,9 +412,6 @@ struct MarkdownTextView: NSViewRepresentable {
     @Environment(\.notebook) private var notebook
     let viewModel: EditorViewModel
     var autoFocus = false
-    /// Unused on macOS: drawings are edited on iPad or iPhone.
-    var editsDrawingsInline = false
-    var onOpenDrawing: (UUID) -> Void = { _ in }
 
     func makeCoordinator() -> Coordinator { Coordinator(viewModel: viewModel) }
 
@@ -451,7 +445,6 @@ struct MarkdownTextView: NSViewRepresentable {
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.onOpenDrawing = onOpenDrawing
         context.coordinator.sync(
             text: viewModel.text,
             change: viewModel.lastTextChange,
@@ -464,7 +457,6 @@ struct MarkdownTextView: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextViewDelegate {
         let viewModel: EditorViewModel
         let core: MarkdownEditorCore
-        var onOpenDrawing: (UUID) -> Void = { _ in }
 
         private weak var textView: MarkdownNSTextView?
         private var drawingRevision = -1
@@ -628,8 +620,7 @@ struct MarkdownTextView: NSViewRepresentable {
             case .checkbox(let location):
                 viewModel.toggleCheckbox(at: location)
                 return true
-            case .drawing(let id):
-                onOpenDrawing(id)
+            case .drawing:
                 return true
             case nil:
                 return false

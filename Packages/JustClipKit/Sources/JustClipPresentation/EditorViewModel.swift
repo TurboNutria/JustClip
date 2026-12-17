@@ -34,7 +34,7 @@ public final class EditorViewModel {
     /// so the editor knows to re-render drawing images.
     public private(set) var drawingRevision = 0
     /// The drawing being edited inline (outlined, with the tool picker up). Nil when
-    /// the user is writing text. On iPhone drawings are edited in a sheet instead.
+    /// the user is writing text.
     public var activeDrawingID: UUID?
     /// See ``TextChange``.
     public private(set) var lastTextChange: TextChange = .typing
@@ -167,6 +167,7 @@ public final class EditorViewModel {
         flush()
         do {
             try repository.save(drawing)
+            activeDrawingID = drawing.id
             return drawing
         } catch {
             errorMessage = error.localizedDescription

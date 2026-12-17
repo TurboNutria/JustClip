@@ -87,6 +87,7 @@ struct EditorViewModelTests {
         viewModel.selection = NSRange(location: 6, length: 0)
 
         let drawing = try #require(viewModel.insertDrawing())
+        #expect(viewModel.activeDrawingID == drawing.id)
 
         #expect(viewModel.text == "Sketch\n" + DrawingReference.markdown(for: drawing.id) + "\n")
         #expect(try repository.page(id: viewModel.page.id) != nil)
