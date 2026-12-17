@@ -19,10 +19,10 @@ public enum PageTitle {
 
     /// Non-empty lines with syntax stripped. Drawing lines are skipped because they have no text.
     static func contentLines(of body: String) -> [String] {
-        body.split(whereSeparator: \.isNewline)
+        CodeBlock.lines(in: body)
             .lazy
-            .filter { !ImageReference.isAttachmentLine($0) }
-            .map { MarkdownParser.plainText(of: String($0)) }
+            .filter { $0.literal || !ImageReference.isAttachmentLine($0.text) }
+            .map { $0.literal ? $0.text : MarkdownParser.plainText(of: $0.text) }
             .filter { !$0.isEmpty }
             .prefix(2)
             .map { $0 }

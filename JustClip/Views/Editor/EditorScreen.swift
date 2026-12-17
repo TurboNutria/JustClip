@@ -255,6 +255,9 @@ struct EditorScreen: View {
             addingLink = true
         }
         .keyboardShortcut("k")
+        Button("Code Block", systemImage: "chevron.left.forwardslash.chevron.right") {
+            viewModel.apply(.codeBlock)
+        }
         Button("Checklist", systemImage: "checklist") { viewModel.apply(.checkbox) }
         #if os(iOS)
         Button("Drawing", systemImage: "pencil.tip.crop.circle.badge.plus") {

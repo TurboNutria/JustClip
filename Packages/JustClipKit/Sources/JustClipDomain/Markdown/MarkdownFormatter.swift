@@ -2,6 +2,7 @@ import Foundation
 
 /// Toolbar and keyboard-accessory commands. They edit the markdown source.
 public enum FormatCommand: Equatable, Sendable {
+    case codeBlock
     case heading
     case bold
     case italic
@@ -39,6 +40,7 @@ public enum MarkdownFormatter {
                 text: (text as NSString).replacingCharacters(in: selection, with: markup),
                 selection: NSRange(location: selection.location + markup.utf16.count, length: 0)
             )
+        case .codeBlock: return CodeBlock.toggle(in: text, selection: selection)
         case .heading: return toggleLinePrefix("# ", in: text, selection: selection, replacing: ["# ", "## ", "### "])
         case .checkbox: return toggleLinePrefix("- [ ] ", in: text, selection: selection, replacing: ["- [ ] ", "- [x] ", "- "])
         case .bullet: return toggleLinePrefix("- ", in: text, selection: selection, replacing: ["- [ ] ", "- [x] ", "- "])

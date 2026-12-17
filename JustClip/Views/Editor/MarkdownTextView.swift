@@ -90,6 +90,12 @@ struct MarkdownTextView: UIViewRepresentable {
                 self?.updateColumnWidth()
                 self?.scheduleDrawingLayout()
             }
+            textView.onPasteCode = { [weak self, weak textView] source in
+                guard let self, let textView,
+                      let edit = CodeBlock.paste(source, replacing: textView.selectedRange, in: textView.text) else { return false }
+                self.apply(edit, to: textView)
+                return true
+            }
             textView.onPasteImage = { [weak self] data in self?.insertImage(data) }
             textView.accessibilityActionsProvider = { [weak self] in self?.accessibilityActions() ?? [] }
             scheduleDrawingLayout()
@@ -145,7 +151,7 @@ struct MarkdownTextView: UIViewRepresentable {
             }
             // The selection callback skips this while adjusting. Without it, the empty
             // line after an inserted image or drawing gets that block's line height.
-            if textView.markedTextRange == nil { textView.typingAttributes = core.typingAttributes }
+            if textView.markedTextRange == nil { updateTypingAttributes(textView) }
             drawings?.setActive(activeDrawingID)
         }
 
@@ -187,7 +193,16 @@ struct MarkdownTextView: UIViewRepresentable {
             // Styling comes from the markdown, not from the character before the cursor.
             // Without this, the empty line after a drawing gets the drawing's line height
             // (a cursor hundreds of points tall).
+            updateTypingAttributes(textView)
+        }
+
+        private func updateTypingAttributes(_ textView: UITextView) {
             textView.typingAttributes = core.typingAttributes
+            let code = core.isInCodeBlock(at: textView.selectedRange.location)
+            textView.smartQuotesType = code ? .no : .default
+            textView.smartDashesType = code ? .no : .default
+            textView.autocorrectionType = code ? .no : .default
+            textView.autocapitalizationType = code ? .none : .sentences
         }
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
@@ -350,10 +365,12 @@ final class MarkdownUITextView: UITextView {
     var focusWhenShown = false
     /// Gets the data of a pasted picture.
     var onPasteImage: (Data) -> Void = { _ in }
+    var onPasteCode: (String) -> Bool = { _ in false }
 
     /// Pasting a picture (with no text alongside) inserts it as an image line.
     override func paste(_ sender: Any?) {
         let pasteboard = UIPasteboard.general
+        if let source = pasteboard.string, onPasteCode(source) { return }
         if !pasteboard.hasStrings, let data = Self.imageData(from: pasteboard) {
             onPasteImage(data)
             return
@@ -481,6 +498,12 @@ struct MarkdownTextView: NSViewRepresentable {
             textView.string = viewModel.text
             drawingRevision = viewModel.drawingRevision
             textView.clickHandler = { [weak self] point in self?.handleClick(at: point) ?? false }
+            textView.onPasteCode = { [weak self, weak textView] source in
+                guard let self, let textView,
+                      let edit = CodeBlock.paste(source, replacing: textView.selectedRange(), in: textView.string) else { return false }
+                self.apply(edit, to: textView)
+                return true
+            }
             textView.onImageData = { [weak self] data in self?.insertImage(data) }
             textView.onWidthChange = { [weak self] in self?.updateColumnWidth() }
             textView.accessibilityActionsProvider = { [weak self, weak textView] in
@@ -641,6 +664,7 @@ final class MarkdownNSTextView: NSTextView {
     var clickHandler: ((CGPoint) -> Bool)?
     /// Gets the data of a picture from Continuity or a paste.
     var onImageData: (Data) -> Void = { _ in }
+    var onPasteCode: (String) -> Bool = { _ in false }
     var onWidthChange: () -> Void = {}
 
     private static let imageTypes: [NSPasteboard.PasteboardType] = [
@@ -676,6 +700,7 @@ final class MarkdownNSTextView: NSTextView {
     /// Pasting a picture (with no text alongside) inserts it as an image line.
     override func paste(_ sender: Any?) {
         let pasteboard = NSPasteboard.general
+        if let source = pasteboard.string(forType: .string), onPasteCode(source) { return }
         if pasteboard.string(forType: .string) == nil, let data = Self.imageData(from: pasteboard) {
             onImageData(data)
             return

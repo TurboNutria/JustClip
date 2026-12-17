@@ -81,9 +81,13 @@ public struct WidgetPage: Identifiable, Codable, Equatable, Sendable {
     static func lines(of body: String) -> [Line] {
         var result: [Line] = []
         var seenTitle = false
-        for raw in body.split(whereSeparator: \.isNewline) {
-            let line = String(raw)
-            if ImageReference.imageID(in: line) != nil {
+        for entry in CodeBlock.lines(in: body) {
+            let line = entry.text
+            if entry.literal {
+                guard !line.isEmpty else { continue }
+                if seenTitle { result.append(Line(kind: .text, text: line)) }
+                seenTitle = true
+            } else if ImageReference.imageID(in: line) != nil {
                 if seenTitle { result.append(Line(kind: .attachment, text: "Picture")) }
             } else if DrawingReference.drawingID(in: line) != nil {
                 if seenTitle { result.append(Line(kind: .attachment, text: "Drawing")) }

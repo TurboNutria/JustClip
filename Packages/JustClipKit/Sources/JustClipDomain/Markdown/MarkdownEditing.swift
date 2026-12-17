@@ -152,7 +152,7 @@ public enum MarkdownEditing {
                 [Run(range: token.content, kind: .wholeLine)]
             case .heading, .bullet, .checkbox, .quote:
                 token.syntax.map { Run(range: $0, kind: .blockPrefix) }
-            case .bold, .italic, .code, .link:
+            case .bold, .italic, .code, .codeBlock, .link:
                 token.syntax.map { Run(range: $0, kind: .inline) }
             }
         }

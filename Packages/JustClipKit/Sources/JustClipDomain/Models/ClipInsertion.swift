@@ -19,6 +19,11 @@ public enum ClipInsertion {
         case .bottom:
             return trimmedBody + "\n" + clip
         case .top:
+            if let first = CodeBlock.blocks(in: trimmedBody).first, first.range.location == 0 {
+                let ns = trimmedBody as NSString
+                let end = NSMaxRange(first.range)
+                return ns.substring(to: end) + "\n" + clip + ns.substring(from: end)
+            }
             guard let firstBreak = trimmedBody.firstIndex(where: \.isNewline) else {
                 return trimmedBody + "\n" + clip
             }

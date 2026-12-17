@@ -19,8 +19,28 @@ public enum PageExport: String, Sendable {
 
     public func contents(text: String, title: String, drawingPNGs: [UUID: Data] = [:], images: [UUID: PageImage] = [:]) -> String {
         if self == .markdown { return text }
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            .map { render(String($0), drawingPNGs: drawingPNGs, images: images) }
+        let ns = text as NSString
+        var lines: [String] = []
+        var offset = 0
+        func appendProse(until end: Int) {
+            let prose = ns.substring(with: NSRange(offset..<end))
+            lines += prose.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+                .map { render(String($0), drawingPNGs: drawingPNGs, images: images) }
+        }
+        for block in CodeBlock.blocks(in: text) {
+            let start = block.range.location
+            if start > offset {
+                let separator = ns.rangeOfComposedCharacterSequence(at: start - 1)
+                appendProse(until: separator.location)
+            }
+            let source = ns.substring(with: block.body)
+            let attribute = block.language.isEmpty ? "" : " class=\"language-\(escape(block.language))\""
+            lines.append(self == .html ? "<pre><code\(attribute)>\(escape(source))</code></pre>" : source)
+            offset = NSMaxRange(ns.lineRange(for: block.range))
+        }
+        if offset < ns.length || text.isEmpty || text.last?.isNewline == true {
+            appendProse(until: ns.length)
+        }
         if self == .plain { return lines.joined(separator: "\n") }
         return """
         <!doctype html>
@@ -28,6 +48,7 @@ public enum PageExport: String, Sendable {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>\(escape(title))</title>
         <style>body{font:1rem/1.5 system-ui;max-width:44rem;margin:2rem auto;padding:0 1rem;overflow-wrap:anywhere}
+        pre{overflow:auto}
         img{display:block;max-width:100%;height:auto}
         div,blockquote,h1,h2,h3,h4,h5,h6{white-space:pre-wrap}blockquote{border-left:3px solid #aaa;padding-left:1em}</style>
         </head><body>
@@ -43,6 +64,7 @@ public enum PageExport: String, Sendable {
             var opening = ""
             var closing = ""
             switch token.kind {
+            case .codeBlock: break
             case .heading(let level): tag = "h\(level)"
             case .quote:
                 tag = "blockquote"
