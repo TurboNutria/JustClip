@@ -14,7 +14,7 @@ public enum PageExport: String, Sendable {
             guard stem.utf8.count + character.utf8.count <= 200 else { break }
             stem.append(character)
         }
-        return (stem.isEmpty ? "JustClip" : stem) + "." + rawValue
+        return (stem.isEmpty ? "ScratchClip" : stem) + "." + rawValue
     }
 
     public func contents(text: String, title: String, drawingPNGs: [UUID: Data] = [:], images: [UUID: PageImage] = [:]) -> String {

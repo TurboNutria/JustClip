@@ -1,6 +1,6 @@
 import Foundation
 
-/// A single JustClip page. The body is plain markdown; everything else is derived from it.
+/// A single ScratchClip page. The body is plain markdown; everything else is derived from it.
 public struct Page: Identifiable, Hashable, Sendable {
     public let id: UUID
     public var body: String

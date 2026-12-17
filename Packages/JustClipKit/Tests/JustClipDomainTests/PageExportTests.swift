@@ -38,7 +38,7 @@ struct PageExportTests {
 
     @Test func filenames() {
         #expect(PageExport.markdown.filename(title: "A/B") == "A-B.md")
-        #expect(PageExport.plain.filename(title: "..") == "JustClip.txt")
+        #expect(PageExport.plain.filename(title: "..") == "ScratchClip.txt")
         #expect(PageExport.html.filename(title: String(repeating: "📎", count: 100)).utf8.count < 256)
     }
 }

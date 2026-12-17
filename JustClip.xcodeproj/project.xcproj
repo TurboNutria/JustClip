@@ -65,7 +65,7 @@
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/JustClip.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/ScratchClip.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/JustClipShare.appex", "id": "000000000000000000000220", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "JustClip/copy/Embed Foundation Extensions", "platforms": [ "ios", "macos" ], "code-sign-on-copy": true } ] },
         { "path": "<PRODUCTS>/JustClipWidgets.appex", "id": "000000000000000000000320", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "JustClip/copy/Embed Foundation Extensions", "platforms": [ "ios", "macos" ], "code-sign-on-copy": true } ] },
       ],
@@ -75,7 +75,7 @@
     {
       "name": "JustClip",
       "id": "000000000000000100000000",
-      "product": "Products/JustClip.app",
+      "product": "Products/ScratchClip.app",
       "product-type": "application",
       "dependencies": [
         { "kind": "package", "package": "JustClipKit", "product-name": "JustClipKit" },
@@ -128,7 +128,7 @@
         "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": "@executable_path/../Frameworks",
         "MARKETING_VERSION": "1.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "dev.aurasilos.JustClip",
-        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "PRODUCT_NAME": "ScratchClip",
         "REGISTER_APP_GROUPS": "YES",
         "SDKROOT": "auto",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
@@ -171,7 +171,7 @@
         "ENABLE_OUTGOING_NETWORK_CONNECTIONS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "JustClipShare/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "JustClip",
+        "INFOPLIST_KEY_CFBundleDisplayName": "ScratchClip",
         "LD_RUNPATH_SEARCH_PATHS": [
           "@executable_path/Frameworks",
           "@executable_path/../../Frameworks",

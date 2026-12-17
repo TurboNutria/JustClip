@@ -1,7 +1,7 @@
 import Foundation
 
 /// Adds a clip of text to a page, or starts a new page with it. Shared by the Mac menu
-/// bar popover and the "Add to JustClip" action in Shortcuts and Siri.
+/// bar popover and the "Add to ScratchClip" action in Shortcuts and Siri.
 public enum ClipAdding {
     /// Adds `text` to page `pageID` at `position`. With no page, or one that's been
     /// deleted, the clip starts a new page at the end of the list instead of being lost.

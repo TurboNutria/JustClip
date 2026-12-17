@@ -13,7 +13,7 @@ struct ShareView: View {
         #if os(iOS)
         NavigationStack {
             form
-                .navigationTitle("JustClip")
+                .navigationTitle("ScratchClip")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -28,7 +28,7 @@ struct ShareView: View {
         #else
         // The Mac share window has no toolbar: title on top, buttons at the bottom.
         VStack(spacing: 0) {
-            Text("Add to JustClip")
+            Text("Add to ScratchClip")
                 .font(.headline)
                 .padding(.top, 14)
             form
@@ -167,9 +167,9 @@ struct ShareUnavailableView: View {
     var body: some View {
         VStack {
             ContentUnavailableView(
-                "Can't Add to JustClip",
+                "Can't Add to ScratchClip",
                 systemImage: "exclamationmark.triangle",
-                description: Text("JustClip's shared storage isn't available. Try reinstalling JustClip.")
+                description: Text("ScratchClip's shared storage isn't available. Try reinstalling ScratchClip.")
             )
             Button("Close", action: onClose)
                 .keyboardShortcut(.cancelAction)

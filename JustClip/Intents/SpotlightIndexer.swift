@@ -66,7 +66,7 @@ final class SpotlightIndexer {
             log.error("Updating the Spotlight index failed: \(error.localizedDescription, privacy: .public)")
         }
 
-        // Siri phrases like "Open Groceries in JustClip" use the page names.
+        // Siri phrases like "Open Groceries in ScratchClip" use the page names.
         let newTitles = Dictionary(pages.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
         if newTitles != titles {
             titles = newTitles
