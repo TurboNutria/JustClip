@@ -1,0 +1,360 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "%@ needs ⌘, ⌃ or ⌥" : {
+
+    },
+    "%lld of %lld done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld done"
+          }
+        }
+      }
+    },
+    "%lld pages" : {
+      "comment" : "Number of pages, under the sidebar title. Also how Shortcuts counts pages.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld page"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lldm" : {
+
+    },
+    "Add" : {
+
+    },
+    "Add Link" : {
+
+    },
+    "Add a Clip" : {
+
+    },
+    "Add to ScratchClip" : {
+
+    },
+    "Added to %@." : {
+
+    },
+    "Adds text to the bottom or top of a page. Leave Page empty to start a new page with it." : {
+
+    },
+    "Allow ScratchClip in Login Items to finish." : {
+
+    },
+    "Another app is using this shortcut. Pick a different one." : {
+
+    },
+    "Automatic" : {
+
+    },
+    "Blue" : {
+
+    },
+    "Bold" : {
+
+    },
+    "Bottom" : {
+
+    },
+    "Bulleted List" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Check %@" : {
+
+    },
+    "Check Item" : {
+
+    },
+    "Checked" : {
+
+    },
+    "Checklist" : {
+
+    },
+    "Clip something…" : {
+
+    },
+    "Code Block" : {
+
+    },
+    "Colour" : {
+
+    },
+    "Delete" : {
+
+    },
+    "Display text" : {
+
+    },
+    "Done" : {
+
+    },
+    "Draw here with Apple Pencil to add a drawing" : {
+
+    },
+    "Drawing" : {
+
+    },
+    "Drawing height" : {
+
+    },
+    "Dusk" : {
+
+    },
+    "Edit Drawing" : {
+
+    },
+    "Edit Drawing %lld" : {
+
+    },
+    "Enter a web address such as example.com." : {
+
+    },
+    "Expand Drawing" : {
+
+    },
+    "Format" : {
+
+    },
+    "Green" : {
+
+    },
+    "HTML (.html)" : {
+
+    },
+    "Heading" : {
+
+    },
+    "Image" : {
+
+    },
+    "Include ⌘, ⌃ or ⌥" : {
+
+    },
+    "Insert Drawing" : {
+
+    },
+    "Insert Image" : {
+
+    },
+    "Italic" : {
+
+    },
+    "Just below the title" : {
+
+    },
+    "Keeps the menu bar icon and the shortcut ready after you restart." : {
+
+    },
+    "Last Edited" : {
+
+    },
+    "Leave display text blank to show the web address." : {
+
+    },
+    "Leave empty to start a new page." : {
+
+    },
+    "Markdown (.md)" : {
+
+    },
+    "Midnight" : {
+
+    },
+    "New Page" : {
+
+    },
+    "New Page from Clip" : {
+
+    },
+    "No Page Selected" : {
+
+    },
+    "No pages match “%@”." : {
+
+    },
+    "Open Login Items…" : {
+
+    },
+    "Open Page" : {
+
+    },
+    "Open ScratchClip" : {
+
+    },
+    "Open ScratchClip at login" : {
+
+    },
+    "Opens ScratchClip on a new, empty page." : {
+
+    },
+    "Opens a page in ScratchClip." : {
+
+    },
+    "Opens quick add from any app." : {
+
+    },
+    "Opens the page in ScratchClip" : {
+
+    },
+    "Optional" : {
+
+    },
+    "Orange" : {
+
+    },
+    "Page" : {
+
+    },
+    "Pages" : {
+
+    },
+    "Paper & Ink" : {
+
+    },
+    "Parchment" : {
+
+    },
+    "Paste: %@" : {
+
+    },
+    "Pin" : {
+
+    },
+    "Pin to Top" : {
+
+    },
+    "Pink" : {
+
+    },
+    "Pinned" : {
+
+    },
+    "Plain Text (.txt)" : {
+
+    },
+    "Position" : {
+
+    },
+    "Purple" : {
+
+    },
+    "Quick add" : {
+
+    },
+    "Quick add to ScratchClip (%@)" : {
+
+    },
+    "Red" : {
+
+    },
+    "Reset" : {
+
+    },
+    "Sage" : {
+
+    },
+    "ScratchClip" : {
+
+    },
+    "Search Pages" : {
+
+    },
+    "Search pages" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Share" : {
+
+    },
+    "Space" : {
+      "comment" : "The Space bar, as shown in a keyboard shortcut."
+    },
+    "Start typing" : {
+
+    },
+    "Teal" : {
+
+    },
+    "Text" : {
+
+    },
+    "The note changed. Cancel and select the text again." : {
+
+    },
+    "Title" : {
+
+    },
+    "Top" : {
+
+    },
+    "Type shortcut…" : {
+
+    },
+    "Type to find a page and open it in ScratchClip." : {
+
+    },
+    "Uncheck %@" : {
+
+    },
+    "Unchecked" : {
+
+    },
+    "Unpin" : {
+
+    },
+    "Use one line of display text without a closing bracket (])." : {
+
+    },
+    "Web address" : {
+
+    },
+    "What do you want to add?" : {
+
+    },
+    "Yellow" : {
+
+    },
+    "checked" : {
+
+    },
+    "example.com" : {
+
+    },
+    "now" : {
+
+    },
+    "unchecked" : {
+
+    }
+  },
+  "version" : "1.0"
+}

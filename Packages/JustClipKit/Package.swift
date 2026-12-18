@@ -7,6 +7,7 @@ import PackageDescription
 //   JustClipPresentation  – @Observable ViewModels. Depends on Domain only; the app injects Data.
 let package = Package(
     name: "JustClipKit",
+    defaultLocalization: "en",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
         .library(
@@ -15,7 +16,7 @@ let package = Package(
         ),
     ],
     targets: [
-        .target(name: "JustClipDomain"),
+        .target(name: "JustClipDomain", resources: [.process("Localizable.xcstrings")]),
         .target(
             name: "JustClipData",
             dependencies: ["JustClipDomain"]
@@ -23,6 +24,7 @@ let package = Package(
         .target(
             name: "JustClipPresentation",
             dependencies: ["JustClipDomain"],
+            resources: [.process("Localizable.xcstrings")],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .testTarget(name: "JustClipDomainTests", dependencies: ["JustClipDomain"]),

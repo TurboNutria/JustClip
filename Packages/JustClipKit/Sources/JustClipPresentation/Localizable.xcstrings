@@ -1,0 +1,9 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Added to %@" : {
+      "comment" : "Shown after a clip is saved. The argument is the page title."
+    }
+  },
+  "version" : "1.0"
+}

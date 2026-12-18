@@ -324,7 +324,7 @@ struct MarkdownStyler {
         let color: NSColor = isChecked ? accent : .tertiaryLabelColor
         let configuration = NSImage.SymbolConfiguration(pointSize: bodySize, weight: .regular)
             .applying(.init(paletteColors: [color]))
-        return NSImage(systemSymbolName: name, accessibilityDescription: isChecked ? "Checked" : "Unchecked")?
+        return NSImage(systemSymbolName: name, accessibilityDescription: isChecked ? String(localized: "Checked") : String(localized: "Unchecked"))?
             .withSymbolConfiguration(configuration)
         #endif
     }

@@ -89,7 +89,7 @@ struct PageLineView: View {
                     .strikethrough(isChecked)
                     .foregroundStyle(notebook.ink.opacity(isChecked ? 0.55 : 1))
             case .bullet:
-                Text("•").foregroundStyle(accent)
+                Text(verbatim: "•").foregroundStyle(accent)
                 Text(line.text)
             case .heading:
                 Text(line.text).fontWeight(.semibold)
