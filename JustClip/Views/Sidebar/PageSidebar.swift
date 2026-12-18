@@ -144,6 +144,6 @@ struct PageSidebar: View {
 
     private var pageCount: String {
         let count = viewModel.pages.filter { !$0.isBlank }.count
-        return count == 1 ? String(localized: "1 page") : String(localized: "\(count) pages")
+        return String(localized: "\(count) pages", comment: "Number of pages, under the sidebar title. Also how Shortcuts counts pages.")
     }
 }

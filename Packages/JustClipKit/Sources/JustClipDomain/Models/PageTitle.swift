@@ -3,7 +3,7 @@ import Foundation
 /// Derives a page's title and preview from its markdown body.
 /// The title is the first non-empty line, with markdown syntax removed.
 public enum PageTitle {
-    public static let placeholder = "New Page"
+    public static let placeholder = String(localized: "New Page", bundle: .module, comment: "Title of a page with no text yet.")
 
     public static func title(from body: String) -> String {
         guard let first = contentLines(of: body).first else { return placeholder }

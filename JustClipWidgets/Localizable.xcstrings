@@ -1,0 +1,87 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+      "shouldTranslate" : false
+    },
+    "Automatic" : {
+
+    },
+    "Blue" : {
+
+    },
+    "Choose the page to show." : {
+
+    },
+    "Dusk" : {
+
+    },
+    "Green" : {
+
+    },
+    "Keep a page on your Home Screen." : {
+
+    },
+    "Midnight" : {
+
+    },
+    "New Page" : {
+
+    },
+    "No pages yet" : {
+
+    },
+    "Orange" : {
+
+    },
+    "Page" : {
+
+    },
+    "Pages" : {
+
+    },
+    "Parchment" : {
+
+    },
+    "Pink" : {
+
+    },
+    "Pinned" : {
+
+    },
+    "Purple" : {
+
+    },
+    "Red" : {
+
+    },
+    "Sage" : {
+
+    },
+    "Start a new page with one tap." : {
+
+    },
+    "Start one" : {
+
+    },
+    "Tap to start one." : {
+
+    },
+    "Teal" : {
+
+    },
+    "This page was deleted." : {
+
+    },
+    "Touch and hold to choose another." : {
+
+    },
+    "Yellow" : {
+
+    },
+    "Your latest pages, a tap away." : {
+
+    }
+  },
+  "version" : "1.0"
+}

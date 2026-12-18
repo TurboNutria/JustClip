@@ -72,16 +72,18 @@ public enum PageExport: String, Sendable {
             case .bullet: opening = "• "
             case .checkbox(let checked): opening = checked ? "☑ " : "☐ "
             case .drawing(let id):
+                let label = String(localized: "Drawing", bundle: .module, comment: "Stands in for a drawing in exported text.")
                 if self == .html, let png = drawingPNGs[id], !png.isEmpty {
-                    opening = #"<img alt="Drawing" src="data:image/png;base64,\#(png.base64EncodedString())">"#
+                    opening = #"<img alt="\#(escape(label))" src="data:image/png;base64,\#(png.base64EncodedString())">"#
                 } else {
-                    opening = "[Drawing]"
+                    opening = "[\(label)]"
                 }
             case .image(let id):
+                let label = String(localized: "Image", bundle: .module, comment: "Stands in for a picture in exported text.")
                 if self == .html, let image = images[id], !image.data.isEmpty {
-                    opening = #"<img alt="Image" src="data:\#(image.mimeType);base64,\#(image.data.base64EncodedString())">"#
+                    opening = #"<img alt="\#(escape(label))" src="data:\#(image.mimeType);base64,\#(image.data.base64EncodedString())">"#
                 } else {
-                    opening = "[Image]"
+                    opening = "[\(label)]"
                 }
             case .bold: if self == .html { opening = "<strong>"; closing = "</strong>" }
             case .italic: if self == .html { opening = "<em>"; closing = "</em>" }

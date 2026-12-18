@@ -71,7 +71,7 @@ public final class QuickAddViewModel {
             }
             targetPageID = page.id
             text = ""
-            confirmation = "Added to \(page.title)"
+            confirmation = String(localized: "Added to \(page.title)", bundle: .module, comment: "Shown after a clip is saved. The argument is the page title.")
             errorMessage = nil
             pages = PageOrdering.pinnedFirst(try repository.pages())
             return true

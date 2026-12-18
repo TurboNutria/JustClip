@@ -1,0 +1,60 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Add" : {
+
+    },
+    "Add to" : {
+
+    },
+    "Add to ScratchClip" : {
+
+    },
+    "Bottom" : {
+
+    },
+    "Can't Add to ScratchClip" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Clip" : {
+
+    },
+    "Close" : {
+
+    },
+    "Loading pictures" : {
+
+    },
+    "New Page" : {
+
+    },
+    "Note" : {
+
+    },
+    "Page" : {
+
+    },
+    "Picture %lld" : {
+
+    },
+    "Position" : {
+
+    },
+    "Remove picture %lld" : {
+
+    },
+    "ScratchClip" : {
+
+    },
+    "ScratchClip's shared storage isn't available. Try reinstalling ScratchClip." : {
+
+    },
+    "Top" : {
+
+    }
+  },
+  "version" : "1.0"
+}

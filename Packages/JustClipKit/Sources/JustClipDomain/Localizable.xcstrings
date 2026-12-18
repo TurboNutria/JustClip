@@ -1,0 +1,15 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Drawing" : {
+      "comment" : "Stands in for a drawing in exported text."
+    },
+    "Image" : {
+      "comment" : "Stands in for a picture in exported text."
+    },
+    "New Page" : {
+      "comment" : "Title of a page with no text yet."
+    }
+  },
+  "version" : "1.0"
+}

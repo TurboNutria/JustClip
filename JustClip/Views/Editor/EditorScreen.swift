@@ -33,7 +33,7 @@ struct EditorScreen: View {
             #if os(macOS)
             .navigationTitle(viewModel.page.isBlank ? "" : viewModel.title)
             #else
-            .navigationTitle("")
+            .navigationTitle(Text(verbatim: ""))
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar { toolbar }

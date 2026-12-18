@@ -12,7 +12,7 @@ struct ThemePicker: View {
                     theme = option
                 } label: {
                     HStack(spacing: 12) {
-                        Text("Aa")
+                        Text(verbatim: "Aa")
                             .font(.system(.title3, design: .serif).weight(.medium))
                             .foregroundStyle(palette.ink)
                             .frame(width: 52, height: 40)
