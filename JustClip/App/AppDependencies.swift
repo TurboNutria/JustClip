@@ -29,6 +29,23 @@ final class AppDependencies {
     #endif
 
     init() {
+        #if DEBUG
+        if ScreenshotDemo.isEnabled {
+            // App Store screenshots: demo pages in memory only. Nothing is saved, synced,
+            // indexed or shared with the widgets and the share extension.
+            container = try! JustClipStore.makeContainer(sync: .localOnly, inMemory: true)
+            let repository = InMemoryPageRepository()
+            self.repository = repository
+            pageList = PageListViewModel(repository: repository)
+            pageList.selection = ScreenshotDemo.seed(repository)
+            shareInbox = nil
+            spotlight = SpotlightIndexer(repository: repository)
+            #if os(macOS)
+            ScreenshotDemo.sizeWindowWhenLaunched()
+            #endif
+            return
+        }
+        #endif
         container = Self.makeContainer()
         repository = SwiftDataPageRepository(container: container)
         pageList = PageListViewModel(repository: repository)
@@ -173,6 +190,9 @@ final class AppDependencies {
 
     /// The widgets use the notebook theme picked in Settings.
     func shareThemeWithWidgets(_ theme: NotebookTheme) {
+        #if DEBUG
+        if ScreenshotDemo.isEnabled { return }
+        #endif
         guard let defaults = UserDefaults(suiteName: FileShareInbox.appGroupID),
               defaults.string(forKey: NotebookTheme.sharedKey) != theme.rawValue else { return }
         defaults.set(theme.rawValue, forKey: NotebookTheme.sharedKey)
