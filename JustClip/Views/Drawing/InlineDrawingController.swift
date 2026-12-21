@@ -67,7 +67,11 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate, UIScribbleI
                 .offsetBy(dx: fragment.layoutFragmentFrame.minX + inset.left, dy: fragment.layoutFragmentFrame.minY + inset.top)
                 .integral
             let block = blocks[id] ?? makeBlock(for: id)
-            if block.frame != frame { block.frame = frame }
+            if block.frame != frame {
+                let resized = block.frame.size != frame.size
+                block.frame = frame
+                if resized { redraw(block) }
+            }
             seen.insert(id)
             return true
         }
@@ -251,6 +255,20 @@ final class InlineDrawingController: NSObject, PKCanvasViewDelegate, UIScribbleI
             Task { @MainActor [viewModel] in viewModel.save(updated) }
         }
         isLoadingStrokes = true
+        block.canvas.drawing = strokes
+        isLoadingStrokes = false
+    }
+
+    /// A canvas that gets its strokes before it has its final size sometimes shows
+    /// nothing until the strokes change. Hand them over again once it's laid out.
+    private func redraw(_ block: InlineDrawingView) {
+        guard !block.isActive else { return }
+        let strokes = block.canvas.drawing
+        guard !strokes.strokes.isEmpty else { return }
+        // The canvas takes the block's size in layoutSubviews.
+        block.layoutIfNeeded()
+        isLoadingStrokes = true
+        block.canvas.drawing = PKDrawing()
         block.canvas.drawing = strokes
         isLoadingStrokes = false
     }

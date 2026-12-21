@@ -90,7 +90,8 @@ nonisolated final class MarkdownLayoutFragment: NSTextLayoutFragment {
             Self.drawImage(glyph, in: frame, context: context)
         case .quote:
             super.draw(at: point, in: context)
-            let bar = CGRect(x: point.x + 4, y: point.y + 2, width: 3, height: layoutFragmentFrame.height - 4)
+            // The fragment starts at the quote's indent; the bar goes in the indent, left of the text.
+            let bar = CGRect(x: point.x - MarkdownStyler.quoteIndent + 4, y: point.y + 2, width: 3, height: layoutFragmentFrame.height - 4)
             context.setFillColor(PlatformColor.tertiaryLabel.cgColor)
             context.fill(bar)
         case .drawing:
