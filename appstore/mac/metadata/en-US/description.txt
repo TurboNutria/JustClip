@@ -1,0 +1,34 @@
+ScratchClip is a place to put things down quickly, without leaving what you're doing.
+
+Press Control-Option-J in any app. A small window opens from the menu bar: type or paste, choose a page, press Return. Then get back to work.
+
+CAPTURE FROM THE MENU BAR
+• Add to the top or bottom of any page, or start a new one
+• Paste what's on your clipboard with one click
+• Press Command-F to search your pages and open one
+• Change the shortcut, or have ScratchClip open when you log in
+
+MARKDOWN WITHOUT THE CLUTTER
+Type # for a heading, ** for bold or - [ ] for a checkbox, and it turns into the real thing as you write. The symbols stay out of sight. If you don't know Markdown, use the toolbar. Tick off a checklist with a click.
+
+PASTE ANYTHING
+• Web addresses become links as you type
+• Pictures land right in the page
+• Pasted code goes into its own block, with colors for JSON
+
+SAVE FROM OTHER APPS
+Use the Share menu to send text, links or up to 10 pictures to the page you choose. Links come with their title.
+
+EASY TO FIND AGAIN
+Search every page at once, or look them up in Spotlight. Pin the pages you use most, and add widgets for a single page or your latest ones. Shortcuts can add text to a page without opening the app.
+
+MAKE IT YOURS
+Give each page one of eight colors and pick a paper: Parchment, Sage, Dusk or Midnight. There's no limit on pages.
+
+IN SYNC, AND PRIVATE
+Your pages sync between Mac, iPhone and iPad through your own iCloud account. Sketches you draw on iPhone or iPad show up here too. There's no sign-up, no ads and no tracking, and nobody else sees what you write, including the developer.
+
+TAKE IT WITH YOU
+Share any page as plain text, Markdown or HTML.
+
+ScratchClip needs macOS 26. To sync, sign in to iCloud on each device. Drawing needs the iPhone or iPad app.

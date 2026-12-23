@@ -1,0 +1,33 @@
+ScratchClip is a place to put things down quickly. Open it, start typing, and sort it out later, or never.
+
+Each page is a sheet of paper. The first line is the title. Below it, put whatever you need: a packing list, a door code, a link someone sent you, a photo, a map you drew with your finger. There's no limit on pages.
+
+MARKDOWN WITHOUT THE CLUTTER
+Type # for a heading, ** for bold or - [ ] for a checkbox, and it turns into the real thing as you write. The symbols stay out of sight. If you don't know Markdown, use the buttons above the keyboard. Tick off a checklist with a tap.
+
+DRAW BETWEEN THE LINES
+Add a drawing anywhere in the text, with Apple Pencil on iPad or a finger on iPhone. It sits between your paragraphs, and you can stretch it when you need more room.
+
+PASTE ANYTHING
+• Web addresses become links as you type
+• Pictures land right in the page
+• Pasted code goes into its own block, with colors for JSON
+
+SAVE FROM OTHER APPS
+Share text, links or up to 10 pictures to ScratchClip and choose the page they go to. Links come with their title.
+
+QUICK TO REACH
+• Widgets to show a page, list your latest ones or start a new one
+• Siri, Shortcuts and the Action button: add text to a page without opening the app
+• Search every page from the app, or find them in Spotlight
+
+MAKE IT YOURS
+Give each page one of eight colors, pin the ones you use most, and pick a paper: Parchment, Sage, Dusk or Midnight.
+
+IN SYNC, AND PRIVATE
+Your pages sync between iPhone, iPad and Mac through your own iCloud account. There's no sign-up, no ads and no tracking, and nobody else sees what you write, including the developer.
+
+TAKE IT WITH YOU
+Share any page as plain text, Markdown or HTML.
+
+ScratchClip needs iOS 26 or iPadOS 26. To sync, sign in to iCloud on each device. The Mac app adds quick capture from the menu bar.
