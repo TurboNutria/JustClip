@@ -1,0 +1,1 @@
+scratchpad,notepad,menubar,menu,bar,memo,checklist,todo,snippet,jot,draft,code,text,editor,paste
